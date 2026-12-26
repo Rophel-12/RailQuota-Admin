@@ -116,210 +116,25 @@ function showMessage(element, message, type = "info") {
    AUTHENTICATION
 ========================================= */
 
-/* =========================================
-   PDF EXTRACTION + OCR SUPPORT
-========================================= */
+async function checkSession() {
 
-async function extractPDF(file) {
+    const { data, error } = await supabaseClient.auth.getSession();
 
-    const buffer = await file.arrayBuffer();
-
-    const pdf = await pdfjsLib.getDocument({
-        data: new Uint8Array(buffer)
-    }).promise;
-
-    const records = [];
-
-    let ocrWorker = null;
-    let usedOCR = false;
-
-    try {
-
-        for (
-            let pageNumber = 1;
-            pageNumber <= pdf.numPages;
-            pageNumber++
-        ) {
-
-            const page = await pdf.getPage(pageNumber);
-
-            const content = await page.getTextContent();
-
-            const items = content.items
-                .filter(item => item.str && item.str.trim())
-                .map(item => ({
-                    text: item.str.trim(),
-                    x: item.transform[4],
-                    y: item.transform[5]
-                }));
-
-            // =================================
-            // NORMAL PDF: SELECTABLE TEXT
-            // =================================
-
-            if (items.length > 5) {
-
-                const lines = [];
-
-                items.sort((a, b) => {
-
-                    if (Math.abs(a.y - b.y) < 3) {
-                        return a.x - b.x;
-                    }
-
-                    return b.y - a.y;
-
-                });
-
-                items.forEach(function (item) {
-
-                    let line = lines.find(existing =>
-                        Math.abs(existing.y - item.y) < 3
-                    );
-
-                    if (!line) {
-
-                        line = {
-                            y: item.y,
-                            items: []
-                        };
-
-                        lines.push(line);
-
-                    }
-
-                    line.items.push(item);
-
-                });
-
-                lines.forEach(function (line) {
-
-                    line.items.sort((a, b) => a.x - b.x);
-
-                    const text = line.items
-                        .map(item => item.text)
-                        .join(" ")
-                        .trim();
-
-                    if (text) {
-
-                        records.push({
-                            page: pageNumber,
-                            text: text,
-                            method: "PDF Text"
-                        });
-
-                    }
-
-                });
-
-                continue;
-
-            }
-
-            // =================================
-            // SCANNED PDF: OCR
-            // =================================
-
-            usedOCR = true;
-
-            showMessage(
-                uploadMessage,
-                "Scanned page detected. Preparing OCR for page " +
-                pageNumber + " of " + pdf.numPages + "...",
-                "info"
-            );
-
-            // Create OCR worker only once
-            if (!ocrWorker) {
-
-                if (!window.Tesseract) {
-                    throw new Error(
-                        "OCR library failed to load. Refresh the page and try again."
-                    );
-                }
-
-                ocrWorker = await Tesseract.createWorker("eng");
-
-            }
-
-            // Render PDF page as an image
-            const viewport = page.getViewport({
-                scale: 2.5
-            });
-
-            const canvas = document.createElement("canvas");
-
-            const context = canvas.getContext("2d");
-
-            canvas.width = Math.ceil(viewport.width);
-            canvas.height = Math.ceil(viewport.height);
-
-            await page.render({
-                canvasContext: context,
-                viewport: viewport
-            }).promise;
-
-            showMessage(
-                uploadMessage,
-                "Reading scanned page " +
-                pageNumber + " of " + pdf.numPages +
-                " using OCR. Please wait...",
-                "info"
-            );
-
-            // Recognise text from rendered image
-            const result = await ocrWorker.recognize(canvas);
-
-            const text = result.data.text || "";
-
-            const lines = text
-                .split(/\r?\n/)
-                .map(line => line.trim())
-                .filter(line => line.length > 0);
-
-            lines.forEach(function (line) {
-
-                records.push({
-                    page: pageNumber,
-                    text: line,
-                    method: "OCR"
-                });
-
-            });
-
-            // Release page image memory
-            canvas.width = 0;
-            canvas.height = 0;
-
-        }
-
-    } finally {
-
-        // Always stop the OCR worker
-        if (ocrWorker) {
-            await ocrWorker.terminate();
-        }
-
+    if (error) {
+        console.error(error);
+        showLogin();
+        return;
     }
 
-    if (!records.length) {
+    if (data.session) {
 
-        throw new Error(
-            "No readable text could be extracted. Please check the PDF quality."
-        );
+        await verifyAdmin(data.session.user);
+
+    } else {
+
+        showLogin();
 
     }
-
-    return {
-
-        records: records,
-
-        extractionType: usedOCR
-            ? "PDF Text + OCR"
-            : "PDF Text Extraction"
-
-    };
 
 }
 
