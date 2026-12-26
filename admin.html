@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#171b3e">
+
+    <title>RailQuota — Admin Panel</title>
+
+    <link rel="stylesheet" href="admin.css">
+
+    <!-- Supabase -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <!-- PDF.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+    <!-- SheetJS: Excel and CSV support -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+</head>
+
+<body>
+
+    <!-- LOGIN SCREEN -->
+    <section class="login-screen" id="loginScreen">
+
+        <div class="login-card">
+
+            <div class="admin-logo">R</div>
+
+            <h1>RailQuota</h1>
+            <p class="subtitle">Administrator Access</p>
+
+            <form id="loginForm">
+
+                <div class="input-group">
+                    <label for="adminEmail">Email Address</label>
+                    <input
+                        type="email"
+                        id="adminEmail"
+                        placeholder="Enter admin email"
+                        required
+                    >
+                </div>
+
+                <div class="input-group">
+                    <label for="adminPassword">Password</label>
+                    <input
+                        type="password"
+                        id="adminPassword"
+                        placeholder="Enter password"
+                        required
+                    >
+                </div>
+
+                <button type="submit" id="loginButton">
+                    Sign In
+                </button>
+
+                <p id="loginMessage" class="message"></p>
+
+            </form>
+
+            <p class="secure-note">
+                Restricted access · Authorised administrators only
+            </p>
+
+        </div>
+
+    </section>
+
+
+    <!-- ADMIN DASHBOARD -->
+    <div class="dashboard" id="dashboard" hidden>
+
+        <!-- HEADER -->
+        <header class="dashboard-header">
+
+            <div class="header-brand">
+                <div class="small-logo">R</div>
+
+                <div>
+                    <h2>RailQuota</h2>
+                    <span>Administration Panel</span>
+                </div>
+            </div>
+
+            <div class="header-right">
+                <span class="admin-status">
+                    ● Administrator
+                </span>
+
+                <button id="logoutButton" class="logout-button">
+                    Log Out
+                </button>
+            </div>
+
+        </header>
+
+
+        <!-- MAIN CONTENT -->
+        <main class="dashboard-main">
+
+            <section class="welcome-section">
+                <div>
+                    <p class="eyebrow">CONTROL CENTRE</p>
+                    <h1>Manage Railway Data</h1>
+                    <p>
+                        Upload, review and publish emergency quota datasets.
+                    </p>
+                </div>
+            </section>
+
+
+            <!-- UPLOAD SECTION -->
+            <section class="panel upload-panel">
+
+                <div class="panel-heading">
+                    <div>
+                        <p class="eyebrow">DATA MANAGEMENT</p>
+                        <h2>Upload New Dataset</h2>
+                        <p class="panel-description">
+                            Upload the latest PDF or spreadsheet for a division.
+                        </p>
+                    </div>
+                </div>
+
+
+                <form id="uploadForm">
+
+                    <!-- ZONE -->
+                    <div class="form-group">
+
+                        <label for="zoneSelect">Select Zone</label>
+
+                        <select id="zoneSelect" required>
+                            <option value="">Choose a zone</option>
+                            <option value="NCR">North Central Railway (NCR)</option>
+                            <option value="WCR">West Central Railway (WCR)</option>
+                        </select>
+
+                    </div>
+
+
+                    <!-- DIVISION -->
+                    <div class="form-group">
+
+                        <label for="divisionSelect">Select Division</label>
+
+                        <select id="divisionSelect" required disabled>
+                            <option value="">Select a zone first</option>
+                        </select>
+
+                    </div>
+
+
+                    <!-- FILE TYPE -->
+                    <div class="form-group">
+
+                        <label for="fileInput">Choose PDF or Excel File</label>
+
+                        <div class="file-upload-area" id="fileDropArea">
+
+                            <div class="upload-icon">↑</div>
+
+                            <h3>Upload your railway data</h3>
+
+                            <p>
+                                Drag and drop your file here or browse your device.
+                            </p>
+
+                            <span class="file-formats">
+                                PDF · XLSX · XLS · CSV
+                            </span>
+
+                            <input
+                                type="file"
+                                id="fileInput"
+                                accept=".pdf,.xlsx,.xls,.csv"
+                                required
+                            >
+
+                            <label for="fileInput" class="browse-button">
+                                Browse Files
+                            </label>
+
+                            <p id="selectedFileName" class="selected-file">
+                                No file selected
+                            </p>
+
+                        </div>
+
+                    </div>
+
+
+                    <!-- UPLOAD BUTTON -->
+                    <button
+                        type="submit"
+                        id="uploadButton"
+                        class="primary-button"
+                        disabled
+                    >
+                        Upload & Process Dataset
+                    </button>
+
+                    <p id="uploadMessage" class="message"></p>
+
+                </form>
+
+            </section>
+
+
+            <!-- PREVIEW SECTION -->
+            <section class="panel preview-panel" id="previewPanel" hidden>
+
+                <div class="panel-heading">
+                    <div>
+                        <p class="eyebrow">REVIEW</p>
+                        <h2>Dataset Preview</h2>
+                        <p class="panel-description">
+                            Review the extracted information before publishing.
+                        </p>
+                    </div>
+                </div>
+
+                <div id="previewSummary"></div>
+
+                <div class="preview-table-wrapper">
+                    <table id="previewTable">
+                        <thead></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+
+                <div class="preview-actions">
+
+                    <button
+                        type="button"
+                        id="cancelPreviewButton"
+                        class="secondary-button"
+                    >
+                        Cancel
+                    </button>
+
+                    <button
+                        type="button"
+                        id="publishButton"
+                        class="primary-button"
+                        disabled
+                    >
+                        Publish Dataset
+                    </button>
+
+                </div>
+
+                <p id="publishMessage" class="message"></p>
+
+            </section>
+
+
+            <!-- CURRENT DATASETS -->
+            <section class="panel datasets-panel">
+
+                <div class="panel-heading">
+                    <div>
+                        <p class="eyebrow">DATABASE</p>
+                        <h2>Current Datasets</h2>
+                        <p class="panel-description">
+                            View the datasets currently published on RailQuota.
+                        </p>
+                    </div>
+
+                    <button id="refreshDatasetsButton" class="secondary-button">
+                        Refresh
+                    </button>
+                </div>
+
+                <div id="currentDatasets" class="dataset-list">
+                    <p class="loading-text">Loading datasets...</p>
+                </div>
+
+            </section>
+
+
+            <!-- UPLOAD HISTORY -->
+            <section class="panel history-panel">
+
+                <div class="panel-heading">
+                    <div>
+                        <p class="eyebrow">ARCHIVE</p>
+                        <h2>Upload History</h2>
+                        <p class="panel-description">
+                            Previously uploaded and archived dataset versions.
+                        </p>
+                    </div>
+                </div>
+
+                <div id="uploadHistory" class="dataset-list">
+                    <p class="loading-text">Loading history...</p>
+                </div>
+
+            </section>
+
+        </main>
+
+
+        <!-- FOOTER -->
+        <footer class="dashboard-footer">
+            RailQuota Administration · Secure Data Management
+        </footer>
+
+    </div>
+
+
+    <!-- ADMIN JAVASCRIPT -->
+    <script src="admin.js"></script>
+
+</body>
+</html>
