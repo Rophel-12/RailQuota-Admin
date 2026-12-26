@@ -380,21 +380,23 @@ button {
 }
 
 .browse-button {
-    display: block;
-    width: fit-content;
-    margin: 20px auto 0;
-    background: var(--navy);
-    color: white;
+    display: inline-block;
+    background: #e8e3ff;
+    color: #25264f;
     padding: 11px 23px;
     border-radius: 30px;
-    font-size: 12px;
-    font-weight: 700;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    border: 1px solid #d5cef5;
     cursor: pointer;
-    transition: .2s;
+    transition: 0.2s ease;
 }
 
 .browse-button:hover {
-    background: #454578;
+    background: #d9d1ff;
+    border-color: #bcb0ef;
+    transform: translateY(-1px);
 }
 
 .selected-file {
