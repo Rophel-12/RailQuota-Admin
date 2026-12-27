@@ -1,278 +1,319 @@
-\<!DOCTYPE html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#171b3e">
 
-\<html lang="en"> \<head>     \<meta charset="UTF-8">     \<meta name="viewport" content="width=device-width, initial-scale=1.0">     \<meta name="theme-color" content="#171b3e">
+    <title>RailQuota — Admin Panel</title>
 
-```
-<title>RailQuota — Admin Panel</title>
+    <link rel="stylesheet" href="admin.css">
 
-<link rel="stylesheet" href="admin.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
 
-<!-- Supabase -->
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        [hidden] { display: none !important; }
 
-<!-- PDF.js -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+        /* WORKBOOK EDITOR */
 
-<!-- SheetJS -->
-<script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+        .workbook-panel {
+            margin-top: 25px;
+        }
 
-<!-- Tesseract OCR -->
-<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+        .workbook-summary {
+            padding: 15px;
+            margin: 15px 0;
+            border-radius: 9px;
+            background: #f1f3fb;
+            color: #34395d;
+            font-size: 13px;
+            line-height: 1.7;
+        }
 
-<style>
-    [hidden] {
-        display: none !important;
-    }
+        .workbook-toolbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            padding: 13px;
+            background: #171b3e;
+            color: white;
+            border-radius: 10px 10px 0 0;
+        }
 
-    /* DOCUMENT WORKSPACE */
+        .workbook-toolbar button,
+        .sheet-tabs button,
+        .grid-actions button {
+            border: 0;
+            border-radius: 6px;
+            padding: 9px 13px;
+            cursor: pointer;
+            font-weight: 600;
+        }
 
-    .preview-panel {
-        margin-top: 30px;
-    }
+        .workbook-toolbar button {
+            background: white;
+            color: #171b3e;
+        }
 
-    .preview-summary {
-        padding: 14px;
-        margin: 18px 0;
-        border-radius: 10px;
-        background: #f1f3fb;
-        color: #34395d;
-        font-size: 14px;
-        line-height: 1.7;
-    }
+        .workbook-toolbar button:disabled {
+            opacity: .4;
+            cursor: not-allowed;
+        }
 
-    .document-toolbar {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        flex-wrap: wrap;
-        padding: 12px;
-        background: #171b3e;
-        color: white;
-        border-radius: 10px 10px 0 0;
-    }
+        .sheet-tabs {
+            display: flex;
+            gap: 7px;
+            padding: 12px;
+            overflow-x: auto;
+            background: #f2f3f8;
+            border: 1px solid #e1e3eb;
+        }
 
-    .document-toolbar button {
-        padding: 8px 13px;
-        border: 0;
-        border-radius: 6px;
-        cursor: pointer;
-        background: #ffffff;
-        color: #171b3e;
-        font-weight: 600;
-    }
+        .sheet-tabs button {
+            background: white;
+            color: #34395d;
+            border: 1px solid #dce0eb;
+            white-space: nowrap;
+        }
 
-    .document-toolbar button:disabled {
-        opacity: .4;
-        cursor: not-allowed;
-    }
+        .sheet-tabs button.active {
+            background: #171b3e;
+            color: white;
+        }
 
-    .document-workspace {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-        gap: 18px;
-        margin-top: 18px;
-        align-items: start;
-    }
+        .grid-actions {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            padding: 12px;
+            border: 1px solid #e1e3eb;
+            border-top: 0;
+        }
 
-    .workspace-column {
-        min-width: 0;
-        border: 1px solid #e0e3ed;
-        border-radius: 12px;
-        overflow: hidden;
-        background: white;
-    }
+        .grid-actions button {
+            background: #e9ecf8;
+            color: #171b3e;
+        }
 
-    .workspace-heading {
-        padding: 15px;
-        background: #f4f5fa;
-        border-bottom: 1px solid #e0e3ed;
-    }
+        .grid-actions button.danger {
+            background: #fff0f0;
+            color: #c03939;
+        }
 
-    .workspace-heading h3 {
-        margin: 0;
-        font-size: 16px;
-        color: #171b3e;
-    }
+        .grid-actions input {
+            flex: 1;
+            min-width: 150px;
+            padding: 9px;
+            border: 1px solid #dce0eb;
+            border-radius: 6px;
+        }
 
-    .workspace-heading p {
-        margin: 5px 0 0;
-        font-size: 12px;
-        color: #74788d;
-    }
+        .formula-bar {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            padding: 10px 12px;
+            border: 1px solid #e1e3eb;
+            border-top: 0;
+            background: white;
+        }
 
-    .pdf-viewer {
-        min-height: 600px;
-        max-height: 850px;
-        overflow: auto;
-        padding: 18px;
-        background: #e8eaf0;
-        text-align: center;
-    }
+        .formula-bar strong {
+            min-width: 55px;
+            color: #171b3e;
+            font-size: 13px;
+        }
 
-    #pdfCanvas {
-        display: block;
-        max-width: 100%;
-        height: auto;
-        margin: 0 auto;
-        background: white;
-        box-shadow: 0 3px 15px rgba(0,0,0,.12);
-    }
+        .formula-bar input {
+            width: 100%;
+            padding: 9px;
+            border: 1px solid #dce0eb;
+            border-radius: 6px;
+        }
 
-    .pdf-empty {
-        padding: 100px 20px;
-        color: #777;
-    }
+        .spreadsheet-container {
+            width: 100%;
+            max-height: 650px;
+            overflow: auto;
+            border: 1px solid #dce0eb;
+            background: white;
+        }
 
-    .editor-toolbar {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 10px;
-        flex-wrap: wrap;
-        padding: 12px;
-        border-bottom: 1px solid #e5e6ed;
-    }
+        .spreadsheet {
+            border-collapse: collapse;
+            min-width: 100%;
+            width: max-content;
+            font-family: Arial, sans-serif;
+            font-size: 13px;
+        }
 
-    .editor-toolbar input {
-        flex: 1;
-        min-width: 120px;
-        padding: 9px;
-        border: 1px solid #d9dce7;
-        border-radius: 7px;
-    }
+        .spreadsheet th,
+        .spreadsheet td {
+            min-width: 105px;
+            height: 32px;
+            padding: 5px 8px;
+            border: 1px solid #d9dce5;
+            text-align: left;
+            white-space: pre-wrap;
+            vertical-align: middle;
+        }
 
-    .editor-toolbar button {
-        padding: 9px 12px;
-        border: 0;
-        border-radius: 7px;
-        cursor: pointer;
-        background: #171b3e;
-        color: white;
-    }
+        .spreadsheet thead th {
+            position: sticky;
+            top: 0;
+            z-index: 3;
+            background: #e9ecf5;
+            color: #34395d;
+            text-align: center;
+        }
 
-    .editable-records {
-        padding: 12px;
-        max-height: 760px;
-        overflow-y: auto;
-    }
+        .spreadsheet .row-number {
+            position: sticky;
+            left: 0;
+            z-index: 2;
+            min-width: 42px;
+            width: 42px;
+            background: #f0f1f6;
+            text-align: center;
+            color: #73778b;
+        }
 
-    .editable-record {
-        display: grid;
-        grid-template-columns: 45px minmax(0, 1fr) 35px;
-        gap: 9px;
-        align-items: start;
-        padding: 10px;
-        margin-bottom: 9px;
-        border: 1px solid #e4e6ed;
-        border-radius: 9px;
-        background: #fff;
-    }
+        .spreadsheet thead .row-number {
+            z-index: 4;
+        }
 
-    .record-number {
-        padding-top: 9px;
-        color: #8a8da0;
-        font-size: 12px;
-        text-align: center;
-    }
+        .spreadsheet td {
+            background: white;
+            cursor: cell;
+        }
 
-    .record-fields {
-        min-width: 0;
-    }
+        .spreadsheet td.selected {
+            outline: 2px solid #5267c9;
+            outline-offset: -2px;
+            background: #f4f6ff;
+        }
 
-    .record-fields textarea {
-        width: 100%;
-        min-height: 65px;
-        resize: vertical;
-        padding: 9px;
-        border: 1px solid #dfe1e9;
-        border-radius: 7px;
-        font: inherit;
-        font-size: 13px;
-        line-height: 1.5;
-        box-sizing: border-box;
-    }
+        .spreadsheet td input {
+            width: 100%;
+            min-width: 85px;
+            height: 26px;
+            border: 1px solid #5267c9;
+            outline: none;
+            padding: 3px;
+            font: inherit;
+            box-sizing: border-box;
+        }
 
-    .record-meta {
-        margin-top: 5px;
-        color: #888;
-        font-size: 11px;
-    }
+        .sheet-empty {
+            padding: 50px 15px;
+            text-align: center;
+            color: #777;
+        }
 
-    .delete-record {
-        width: 30px;
-        height: 30px;
-        border: 0;
-        border-radius: 6px;
-        background: #fff0f0;
-        color: #c03939;
-        cursor: pointer;
-        font-size: 17px;
-    }
+        .editor-status {
+            padding: 10px 13px;
+            color: #666;
+            font-size: 12px;
+            background: #f7f8fb;
+            border: 1px solid #e1e3eb;
+            border-top: 0;
+        }
 
-    .editor-empty {
-        padding: 40px 15px;
-        text-align: center;
-        color: #888;
-    }
+        .pdf-section {
+            margin-top: 25px;
+            border: 1px solid #e1e3eb;
+            border-radius: 10px;
+            overflow: hidden;
+        }
 
-    .preview-actions {
-        display: flex;
-        justify-content: flex-end;
-        gap: 12px;
-        flex-wrap: wrap;
-        margin-top: 20px;
-    }
+        .pdf-section-heading {
+            padding: 15px;
+            background: #f2f3f8;
+        }
 
-    .preview-actions button {
-        min-width: 130px;
-    }
-
-    .draft-button {
-        background: #e9ecf8 !important;
-        color: #171b3e !important;
-    }
-
-    .file-note {
-        margin-top: 10px;
-        color: #777;
-        font-size: 12px;
-    }
-
-    @media(max-width: 900px) {
-        .document-workspace {
-            grid-template-columns: 1fr;
+        .pdf-section-heading h3 {
+            margin: 0;
+            color: #171b3e;
         }
 
         .pdf-viewer {
-            min-height: 350px;
-            max-height: 600px;
-        }
-
-        .editable-records {
+            padding: 15px;
+            background: #e8eaf0;
+            text-align: center;
             max-height: 650px;
-        }
-    }
-
-    @media(max-width: 520px) {
-        .editable-record {
-            grid-template-columns: 30px minmax(0, 1fr) 30px;
-            gap: 5px;
-            padding: 7px;
+            overflow: auto;
         }
 
-        .document-toolbar {
+        #pdfCanvas {
+            max-width: 100%;
+            height: auto;
+            background: white;
+        }
+
+        .pdf-controls {
+            display: flex;
             justify-content: center;
+            align-items: center;
+            gap: 12px;
+            padding: 12px;
+            background: white;
         }
-    }
-</style>
-```
 
-\</head>
+        .pdf-controls button {
+            padding: 8px 13px;
+            border: 0;
+            border-radius: 6px;
+            cursor: pointer;
+            background: #171b3e;
+            color: white;
+        }
 
-\<body>
+        .preview-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-top: 20px;
+        }
 
-```
+        .preview-actions button {
+            min-width: 130px;
+        }
+
+        .draft-button {
+            background: #e9ecf8 !important;
+            color: #171b3e !important;
+        }
+
+        .file-note {
+            margin-top: 12px;
+            font-size: 12px;
+            color: #777;
+        }
+
+        @media(max-width: 600px) {
+            .grid-actions {
+                align-items: stretch;
+            }
+
+            .grid-actions button {
+                flex: 1;
+            }
+
+            .preview-actions button {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
 <!-- LOGIN SCREEN -->
 
 <section class="login-screen" id="loginScreen">
@@ -288,27 +329,17 @@
 
             <div class="input-group">
                 <label for="adminEmail">Email Address</label>
-                <input
-                    type="email"
-                    id="adminEmail"
-                    placeholder="Enter admin email"
-                    required
-                >
+                <input type="email" id="adminEmail"
+                       placeholder="Enter admin email" required>
             </div>
 
             <div class="input-group">
                 <label for="adminPassword">Password</label>
-                <input
-                    type="password"
-                    id="adminPassword"
-                    placeholder="Enter password"
-                    required
-                >
+                <input type="password" id="adminPassword"
+                       placeholder="Enter password" required>
             </div>
 
-            <button type="submit" id="loginButton">
-                Sign In
-            </button>
+            <button type="submit" id="loginButton">Sign In</button>
 
             <p id="loginMessage" class="message"></p>
 
@@ -342,9 +373,7 @@
 
         <div class="header-right">
 
-            <span class="admin-status">
-                ● Administrator
-            </span>
+            <span class="admin-status">● Administrator</span>
 
             <button id="logoutButton" class="logout-button">
                 Log Out
@@ -361,18 +390,14 @@
 
             <div>
                 <p class="eyebrow">CONTROL CENTRE</p>
-
                 <h1>Manage Railway Data</h1>
-
-                <p>
-                    Upload, review and publish emergency quota datasets.
-                </p>
+                <p>Upload, review and publish emergency quota datasets.</p>
             </div>
 
         </section>
 
 
-        <!-- UPLOAD SECTION -->
+        <!-- UPLOAD -->
 
         <section class="panel upload-panel">
 
@@ -380,11 +405,10 @@
 
                 <div>
                     <p class="eyebrow">DATA MANAGEMENT</p>
-
                     <h2>Upload New Dataset</h2>
 
                     <p class="panel-description">
-                        Upload the latest PDF or spreadsheet for a division.
+                        Upload the latest Excel workbook or PDF for a division.
                     </p>
                 </div>
 
@@ -400,14 +424,8 @@
                     <select id="zoneSelect" required>
 
                         <option value="">Choose a zone</option>
-
-                        <option value="NCR">
-                            North Central Railway (NCR)
-                        </option>
-
-                        <option value="WCR">
-                            West Central Railway (WCR)
-                        </option>
+                        <option value="NCR">North Central Railway (NCR)</option>
+                        <option value="WCR">West Central Railway (WCR)</option>
 
                     </select>
 
@@ -416,15 +434,11 @@
 
                 <div class="form-group">
 
-                    <label for="divisionSelect">
-                        Select Division
-                    </label>
+                    <label for="divisionSelect">Select Division</label>
 
                     <select id="divisionSelect" required disabled>
 
-                        <option value="">
-                            Select a zone first
-                        </option>
+                        <option value="">Select a zone first</option>
 
                     </select>
 
@@ -433,9 +447,7 @@
 
                 <div class="form-group">
 
-                    <label for="fileInput">
-                        Choose PDF or Excel File
-                    </label>
+                    <label for="fileInput">Choose File</label>
 
                     <div class="file-upload-area" id="fileDropArea">
 
@@ -448,7 +460,7 @@
                         </p>
 
                         <span class="file-formats">
-                            PDF · XLSX · XLS · CSV
+                            XLSX · XLS · CSV · PDF
                         </span>
 
                         <input
@@ -458,17 +470,11 @@
                             required
                         >
 
-                        <label
-                            for="fileInput"
-                            class="browse-button"
-                        >
+                        <label for="fileInput" class="browse-button">
                             Browse Files
                         </label>
 
-                        <p
-                            id="selectedFileName"
-                            class="selected-file"
-                        >
+                        <p id="selectedFileName" class="selected-file">
                             No file selected
                         </p>
 
@@ -477,12 +483,8 @@
                 </div>
 
 
-                <button
-                    type="submit"
-                    id="uploadButton"
-                    class="primary-button"
-                    disabled
-                >
+                <button type="submit" id="uploadButton"
+                        class="primary-button" disabled>
                     Upload & Process Dataset
                 </button>
 
@@ -493,144 +495,147 @@
         </section>
 
 
-        <!-- DOCUMENT REVIEW WORKSPACE -->
+        <!-- REVIEW WORKSPACE -->
 
-        <section
-            class="panel preview-panel"
-            id="previewPanel"
-            hidden
-        >
+        <section class="panel workbook-panel" id="previewPanel" hidden>
 
             <div class="panel-heading">
 
                 <div>
                     <p class="eyebrow">REVIEW & CORRECT</p>
-
                     <h2>Dataset Review Workspace</h2>
 
                     <p class="panel-description">
-                        Compare the original document with extracted information.
-                        Correct errors before saving.
+                        Review each worksheet and correct its cells before publishing.
                     </p>
                 </div>
 
             </div>
 
 
-            <div id="previewSummary"></div>
+            <div class="workbook-summary" id="previewSummary"></div>
 
 
-            <!-- ORIGINAL PDF TOOLBAR -->
+            <!-- WORKBOOK TOOLBAR -->
 
-            <div class="document-toolbar">
+            <div class="workbook-toolbar">
 
                 <div>
-                    <button
-                        type="button"
-                        id="previousPage"
-                    >
-                        ← Previous
-                    </button>
-
-                    <button
-                        type="button"
-                        id="nextPage"
-                    >
-                        Next →
-                    </button>
+                    <strong id="workbookName">Workbook</strong>
+                    <div id="workbookInfo" style="font-size:12px;margin-top:5px;">
+                        Excel workbook
+                    </div>
                 </div>
 
-                <span id="pageIndicator">
-                    Page 0 of 0
-                </span>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
 
-                <div>
-                    <button
-                        type="button"
-                        id="zoomOut"
-                    >
-                        −
+                    <button type="button" id="addSheetButton">
+                        + Add Sheet
                     </button>
 
-                    <button
-                        type="button"
-                        id="zoomIn"
-                    >
-                        +
+                    <button type="button" id="downloadWorkbookButton">
+                        Download Excel
                     </button>
+
                 </div>
 
             </div>
 
 
-            <div class="document-workspace">
+            <!-- SHEET TABS -->
+
+            <div class="sheet-tabs" id="sheetTabs"></div>
 
 
-                <!-- ORIGINAL DOCUMENT -->
+            <!-- GRID CONTROLS -->
 
-                <div class="workspace-column">
+            <div class="grid-actions">
 
-                    <div class="workspace-heading">
+                <input
+                    type="search"
+                    id="gridSearch"
+                    placeholder="Find text in this worksheet..."
+                >
 
-                        <h3>Original Document</h3>
+                <button type="button" id="addRowButton">
+                    + Add Row
+                </button>
 
-                        <p>
-                            This is the original PDF. Your edits will not
-                            change this document.
-                        </p>
+                <button type="button" id="addColumnButton">
+                    + Add Column
+                </button>
 
-                    </div>
+                <button type="button" id="deleteRowButton" class="danger">
+                    Delete Row
+                </button>
 
-                    <div class="pdf-viewer" id="pdfViewer">
+                <button type="button" id="deleteColumnButton" class="danger">
+                    Delete Column
+                </button>
 
-                        <p class="pdf-empty">
-                            Upload a PDF to view it here.
-                        </p>
+            </div>
 
-                        <canvas id="pdfCanvas"></canvas>
 
-                    </div>
+            <!-- SELECTED CELL FORMULA BAR -->
+
+            <div class="formula-bar">
+
+                <strong id="selectedCellAddress">A1</strong>
+
+                <input
+                    type="text"
+                    id="cellValueInput"
+                    placeholder="Select a cell to edit its value..."
+                >
+
+            </div>
+
+
+            <!-- SPREADSHEET -->
+
+            <div class="spreadsheet-container" id="spreadsheetContainer">
+
+                <div class="sheet-empty">
+                    Upload an Excel workbook to display its worksheets.
+                </div>
+
+            </div>
+
+
+            <div class="editor-status" id="editorStatus">
+                Ready.
+            </div>
+
+
+            <!-- ORIGINAL PDF PREVIEW -->
+
+            <div class="pdf-section" id="pdfSection" hidden>
+
+                <div class="pdf-section-heading">
+                    <h3>Original PDF</h3>
+                    <p>Reference copy of the uploaded PDF.</p>
+                </div>
+
+                <div class="pdf-controls">
+
+                    <button type="button" id="previousPage">
+                        ← Previous
+                    </button>
+
+                    <span id="pageIndicator">Page 0 of 0</span>
+
+                    <button type="button" id="nextPage">
+                        Next →
+                    </button>
+
+                    <button type="button" id="zoomOut">−</button>
+                    <button type="button" id="zoomIn">+</button>
 
                 </div>
 
+                <div class="pdf-viewer" id="pdfViewer">
 
-                <!-- EDITABLE EXTRACTION -->
-
-                <div class="workspace-column">
-
-                    <div class="workspace-heading">
-
-                        <h3>Extracted Information</h3>
-
-                        <p>
-                            Edit OCR mistakes directly in the text fields.
-                        </p>
-
-                    </div>
-
-
-                    <div class="editor-toolbar">
-
-                        <input
-                            type="search"
-                            id="recordSearch"
-                            placeholder="Search extracted text..."
-                        >
-
-                        <button
-                            type="button"
-                            id="addRecordButton"
-                        >
-                            + Add Line
-                        </button>
-
-                    </div>
-
-
-                    <div
-                        id="editableRecords"
-                        class="editable-records"
-                    ></div>
+                    <canvas id="pdfCanvas"></canvas>
 
                 </div>
 
@@ -638,35 +643,28 @@
 
 
             <p class="file-note">
-                Important: OCR is not guaranteed to read every number
-                correctly. Verify quota values against the original document.
+                Verify all train numbers and quota values against the original
+                workbook before publishing. Workbook formatting and formulas
+                may not all be preserved by the browser editor.
             </p>
 
 
+            <!-- ACTIONS -->
+
             <div class="preview-actions">
 
-                <button
-                    type="button"
-                    id="cancelPreviewButton"
-                    class="secondary-button"
-                >
+                <button type="button" id="cancelPreviewButton"
+                        class="secondary-button">
                     Cancel
                 </button>
 
-                <button
-                    type="button"
-                    id="saveDraftButton"
-                    class="secondary-button draft-button"
-                >
+                <button type="button" id="saveDraftButton"
+                        class="secondary-button draft-button">
                     Save Draft
                 </button>
 
-                <button
-                    type="button"
-                    id="publishButton"
-                    class="primary-button"
-                    disabled
-                >
+                <button type="button" id="publishButton"
+                        class="primary-button" disabled>
                     Publish Dataset
                 </button>
 
@@ -686,7 +684,6 @@
 
                 <div>
                     <p class="eyebrow">DATABASE</p>
-
                     <h2>Current Datasets</h2>
 
                     <p class="panel-description">
@@ -694,28 +691,21 @@
                     </p>
                 </div>
 
-                <button
-                    id="refreshDatasetsButton"
-                    class="secondary-button"
-                >
+                <button id="refreshDatasetsButton"
+                        class="secondary-button">
                     Refresh
                 </button>
 
             </div>
 
-            <div
-                id="currentDatasets"
-                class="dataset-list"
-            >
-                <p class="loading-text">
-                    Loading datasets...
-                </p>
+            <div id="currentDatasets" class="dataset-list">
+                <p class="loading-text">Loading datasets...</p>
             </div>
 
         </section>
 
 
-        <!-- UPLOAD HISTORY -->
+        <!-- HISTORY -->
 
         <section class="panel history-panel">
 
@@ -723,7 +713,6 @@
 
                 <div>
                     <p class="eyebrow">ARCHIVE</p>
-
                     <h2>Upload History</h2>
 
                     <p class="panel-description">
@@ -733,13 +722,8 @@
 
             </div>
 
-            <div
-                id="uploadHistory"
-                class="dataset-list"
-            >
-                <p class="loading-text">
-                    Loading history...
-                </p>
+            <div id="uploadHistory" class="dataset-list">
+                <p class="loading-text">Loading history...</p>
             </div>
 
         </section>
@@ -754,10 +738,7 @@
 </div>
 
 
-<!-- ADMIN JAVASCRIPT -->
-
 <script src="admin.js"></script>
-```
 
-\</body>
-\</html>
+</body>
+</html>
