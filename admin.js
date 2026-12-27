@@ -1101,90 +1101,62 @@ async function uploadEditedFile(datasetId) {
 }
 
 /* =========================================================
-   24A. EXCEL → STRUCTURED TRAIN RECORDS
+   24. EXTRACT TRAIN RECORDS FROM EXCEL WORKBOOK
 ========================================================= */
 
-function cleanHeader(value) {
+function cleanCell(value) {
     return String(value ?? "")
-        .trim()
+        .replace(/\r?\n/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+}
+
+
+function normalizeHeader(value) {
+    return cleanCell(value)
         .toLowerCase()
-        .replace(/[\n\r._-]+/g, " ")
-        .replace(/\s+/g, " ");
+        .replace(/[.\s_-]/g, "");
 }
 
-function cellText(value) {
-    if (value === null || value === undefined) return "";
 
-    return String(value).trim();
-}
+function cleanTrainNumber(value) {
+    let number = cleanCell(value);
 
-function isTrainNumber(value) {
-    const text = cellText(value).replace(/\s/g, "");
+    number = number.replace(/\s*\/\s*/g, "/");
+    number = number.replace(/\s+/g, "");
 
-    return /^\d{4,6}$/.test(text);
-}
-
-function getHeaderType(header) {
-    const h = cleanHeader(header);
-
-    if (/^(s no|serial no|serial number|sr no|sr number|index|#)$/.test(h))
-        return "serial";
-
-    if (/^(train no|train number|train num|train #|train)$/.test(h))
-        return "train_number";
-
-    if (/^(from|origin|source|starting station|start station)$/.test(h))
-        return "origin";
-
-    if (/^(to|destination|dest|upto|up to)$/.test(h))
-        return "destination";
-
-    if (/^(station code|stn code|station id)$/.test(h))
-        return "station_code";
-
-    if (/^(station name|station|stn name)$/.test(h))
-        return "station_name";
-
-    if (/^(departure|departure time|dep time|time)$/.test(h))
-        return "departure_time";
-
-    if (/^(days|train days|frequency|runs on|running days)$/.test(h))
-        return "frequency";
-
-    if (/^(train name|name of train)$/.test(h))
-        return "train_name";
-
-    if (/^(arrival|arrival time|arr time)$/.test(h))
-        return "arrival";
-
-    return "coach";
-}
-
-function getCellValue(cell) {
-    if (!cell) return "";
-
-    if (cell.w !== undefined && cell.w !== null && cell.w !== "") {
-        return String(cell.w).trim();
+    if (!/^\d{4,6}(?:\/\d{1,6})*$/.test(number)) {
+        return "";
     }
 
-    if (cell.v !== undefined && cell.v !== null) {
-        return String(cell.v).trim();
-    }
-
-    return "";
+    return number;
 }
 
-function extractTrainRecords() {
-    if (!workbook || !review) {
-        throw new Error("No workbook is currently loaded.");
-    }
+
+function getStationName(title) {
+    const match = title.match(/FROM\s+(.+?)\s*STATION/i);
+
+    if (!match) return "";
+
+    let station = cleanCell(match[1]);
+
+    const upper = station.toUpperCase();
+
+    if (upper === "AGRA CANTT") return "Agra Cantt";
+    if (upper === "AGRAFORT") return "Agra Fort";
+    if (upper.startsWith("MATHURA")) return "Mathura Junction";
+
+    return station;
+}
+
+
+function extractTrainRecords(sourceWorkbook, zone, division) {
 
     const records = [];
 
-    workbook.SheetNames.forEach(sheetName => {
-        const sheet = workbook.Sheets[sheetName];
+    sourceWorkbook.SheetNames.forEach(sheetName => {
 
-        if (!sheet || !sheet["!ref"]) return;
+        const sheet = sourceWorkbook.Sheets[sheetName];
 
         const rows = XLSX.utils.sheet_to_json(sheet, {
             header: 1,
@@ -1193,172 +1165,163 @@ function extractTrainRecords() {
             blankrows: false
         });
 
-        let activeHeaders = null;
-        let headerTypes = null;
-
-        let sectionStationName = "";
-        let sectionStationCode = "";
+        let activeStation = "";
+        let columns = null;
 
         rows.forEach((row, rowIndex) => {
-            const values = row.map(cellText);
 
-            const normalized = values.map(cleanHeader);
+            const rowText = row.map(cleanCell).join(" ");
 
-            const trainColumn = normalized.findIndex(header =>
-                getHeaderType(header) === "train_number"
+            // Detect station section titles
+            if (/EMERGENCY QUOTA/i.test(rowText) && /FROM/i.test(rowText)) {
+                activeStation = getStationName(rowText);
+                columns = null;
+                return;
+            }
+
+            const headers = row.map(normalizeHeader);
+
+            // Find train number column
+            const trainIndex = headers.findIndex(header =>
+                ["tno", "trainno", "trainnumber"].includes(header)
             );
 
-            /*
-             * Detect repeated header rows.
-             * This supports workbooks containing multiple
-             * station-wise sections.
-             */
+            // Detect header rows, including repeated headers
+            if (trainIndex !== -1) {
 
-            if (trainColumn !== -1) {
-                activeHeaders = values;
-                headerTypes = normalized.map(getHeaderType);
+                const arrivalIndex = headers.findIndex(header =>
+                    header.includes("arrival") ||
+                    header.includes("arriva") ||
+                    header === "arrivaltime"
+                );
 
-                return;
-            }
+                const destinationIndex = headers.findIndex(header =>
+                    ["destn", "destination", "dest"].includes(header)
+                );
 
-            /*
-             * Detect section headings.
-             * Example: AGRA CANTT, MATHURA JUNCTION.
-             */
+                const frequencyIndex = headers.findIndex(header =>
+                    ["days", "frequency"].includes(header)
+                );
 
-            const nonEmpty = values.filter(Boolean);
+                const allotmentIndex = headers.findIndex(header =>
+                    header.includes("allotment")
+                );
 
-            if (
-                nonEmpty.length === 1 &&
-                !isTrainNumber(nonEmpty[0]) &&
-                !activeHeaders
-            ) {
-                sectionStationName = nonEmpty[0];
-                return;
-            }
+                // Coach columns are between destination and allotment.
+                const quotaColumns = [];
 
-            if (!activeHeaders || !headerTypes) return;
+                if (destinationIndex !== -1) {
 
-            const numberIndex = headerTypes.indexOf("train_number");
+                    const endIndex = allotmentIndex !== -1
+                        ? allotmentIndex
+                        : headers.length;
 
-            const trainNumber = values[numberIndex] || "";
+                    for (
+                        let i = destinationIndex + 1;
+                        i < endIndex;
+                        i++
+                    ) {
+                        const header = cleanCell(row[i]);
 
-            if (!isTrainNumber(trainNumber)) {
-                /*
-                 * A single non-header text cell may indicate
-                 * the next station section.
-                 */
-                if (
-                    nonEmpty.length === 1 &&
-                    nonEmpty[0].length > 2
-                ) {
-                    sectionStationName = nonEmpty[0];
+                        if (header) {
+                            quotaColumns.push({
+                                index: i,
+                                name: header
+                            });
+                        }
+                    }
                 }
 
+                columns = {
+                    trainIndex,
+                    arrivalIndex,
+                    destinationIndex,
+                    frequencyIndex,
+                    quotaColumns
+                };
+
                 return;
             }
 
-            const record = {
-                dataset_id: null,
-                zone: review.zone,
-                division: review.division,
+            if (!columns) return;
 
-                train_number: trainNumber.replace(/\s/g, ""),
-                origin: "",
-                destination: "",
-                station_code: sectionStationCode,
-                station_name: sectionStationName,
-                departure_time: "",
-                frequency: "",
+            const trainNumber = cleanTrainNumber(
+                row[columns.trainIndex]
+            );
 
-                coach_quotas: {},
+            if (!trainNumber) return;
 
-                source_sheet: sheetName,
-                source_row: rowIndex + 1
-            };
+            const quotas = {};
 
-            headerTypes.forEach((type, colIndex) => {
-                const header = activeHeaders[colIndex];
-                const value = values[colIndex] ?? "";
+            columns.quotaColumns.forEach(column => {
 
-                if (!value) return;
+                const value = cleanCell(row[column.index]);
 
-                switch (type) {
-                    case "train_number":
-                    case "serial":
-                    case "train_name":
-                    case "arrival":
-                        break;
-
-                    case "origin":
-                        record.origin = value;
-                        break;
-
-                    case "destination":
-                        record.destination = value;
-                        break;
-
-                    case "station_code":
-                        record.station_code = value;
-                        break;
-
-                    case "station_name":
-                        record.station_name = value;
-                        break;
-
-                    case "departure_time":
-                        record.departure_time = value;
-                        break;
-
-                    case "frequency":
-                        record.frequency = value;
-                        break;
-
-                    case "coach":
-                        record.coach_quotas[header.trim()] = value;
-                        break;
+                if (value !== "") {
+                    quotas[column.name] = value;
                 }
             });
 
-            /*
-             * Keep records with at least one useful detail.
-             */
+            records.push({
 
-            const hasUsefulData =
-                record.origin ||
-                record.destination ||
-                record.station_name ||
-                record.departure_time ||
-                Object.keys(record.coach_quotas).length;
+                zone,
+                division,
 
-            if (hasUsefulData) {
-                records.push(record);
-            }
+                train_number: trainNumber,
+
+                origin: "",
+
+                destination:
+                    columns.destinationIndex !== -1
+                        ? cleanCell(row[columns.destinationIndex])
+                        : "",
+
+                station_code: "",
+                station_name: activeStation,
+
+                arrival_time:
+                    columns.arrivalIndex !== -1
+                        ? cleanCell(row[columns.arrivalIndex])
+                        : "",
+
+                departure_time: "",
+
+                frequency:
+                    columns.frequencyIndex !== -1
+                        ? cleanCell(row[columns.frequencyIndex])
+                        : "",
+
+                coach_quotas: quotas,
+
+                source_sheet: sheetName,
+                source_row: rowIndex + 1
+            });
         });
     });
-
-    if (!records.length) {
-        throw new Error(
-            "No train records were detected. Check that the workbook contains a 'Train No' or 'Train Number' header."
-        );
-    }
 
     return records;
 }
 
 
 /* =========================================================
-   24B. SAVE STRUCTURED RECORDS FOR A DRAFT
+   24B. SAVE STRUCTURED TRAIN RECORDS
 ========================================================= */
 
 async function saveStructuredTrainRecords(datasetId) {
-    const records = extractTrainRecords();
 
-    /*
-     * Only replace records belonging to this dataset.
-     * Published datasets are never touched here.
-     */
+    const records = extractTrainRecords(
+        workbook,
+        review.zone,
+        review.division
+    );
 
+    if (!records.length) {
+        throw new Error(
+            "No train records detected. Check the workbook headers."
+        );
+    }
+
+    // Delete only records belonging to this draft.
     const { error: deleteError } = await supabaseClient
         .from("railquota_trains")
         .delete()
@@ -1366,19 +1329,16 @@ async function saveStructuredTrainRecords(datasetId) {
 
     if (deleteError) throw deleteError;
 
-    const rows = records.map(record => ({
+    // Attach dataset ID to every record.
+    const finalRecords = records.map(record => ({
         ...record,
         dataset_id: datasetId
     }));
 
-    /*
-     * Insert in batches to avoid oversized requests.
-     */
+    // Insert in batches.
+    for (let i = 0; i < finalRecords.length; i += 500) {
 
-    const batchSize = 500;
-
-    for (let i = 0; i < rows.length; i += batchSize) {
-        const batch = rows.slice(i, i + batchSize);
+        const batch = finalRecords.slice(i, i + 500);
 
         const { error } = await supabaseClient
             .from("railquota_trains")
@@ -1386,6 +1346,10 @@ async function saveStructuredTrainRecords(datasetId) {
 
         if (error) throw error;
     }
+
+    console.log(
+        `Successfully extracted ${records.length} train records.`
+    );
 
     return records.length;
 }
@@ -1506,6 +1470,9 @@ async function saveDraft() {
 
         setLoading(saveDraftButton, false);
     }
+    const extractedCount = await saveStructuredTrainRecords(datasetId);
+
+console.log(`Saved ${extractedCount} train records.`);
 }
 
 
