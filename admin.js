@@ -1,5 +1,6 @@
 /* =========================================
    RAILQUOTA ADMIN PANEL
+   PDF VIEWER + EDITABLE OCR + SUPABASE
 ========================================= */
 
 
@@ -7,9 +8,11 @@
    SUPABASE CONNECTION
 ========================================= */
 
-const SUPABASE_URL = "https://veluyxzcrxnpuezhiury.supabase.co";
+const SUPABASE_URL =
+    "https://veluyxzcrxnpuezhiury.supabase.co";
 
-const SUPABASE_KEY = "sb_publishable_JpeqU8XNZOsmH_BLLREbyQ_eZ9KtB9A";
+const SUPABASE_KEY =
+    "sb_publishable_JpeqU8XNZOsmH_BLLREbyQ_eZ9KtB9A";
 
 const supabaseClient = window.supabase.createClient(
     SUPABASE_URL,
@@ -26,7 +29,7 @@ pdfjsLib.GlobalWorkerOptions.workerSrc =
 
 
 /* =========================================
-   ELEMENTS
+   HTML ELEMENTS
 ========================================= */
 
 const loginScreen = document.getElementById("loginScreen");
@@ -52,19 +55,70 @@ const uploadMessage = document.getElementById("uploadMessage");
 
 const previewPanel = document.getElementById("previewPanel");
 const previewSummary = document.getElementById("previewSummary");
-const previewTable = document.getElementById("previewTable");
 
-const cancelPreviewButton = document.getElementById("cancelPreviewButton");
-const publishButton = document.getElementById("publishButton");
-const publishMessage = document.getElementById("publishMessage");
+const cancelPreviewButton =
+    document.getElementById("cancelPreviewButton");
 
-const currentDatasets = document.getElementById("currentDatasets");
-const uploadHistory = document.getElementById("uploadHistory");
-const refreshDatasetsButton = document.getElementById("refreshDatasetsButton");
+const saveDraftButton =
+    document.getElementById("saveDraftButton");
+
+const publishButton =
+    document.getElementById("publishButton");
+
+const publishMessage =
+    document.getElementById("publishMessage");
+
+const currentDatasets =
+    document.getElementById("currentDatasets");
+
+const uploadHistory =
+    document.getElementById("uploadHistory");
+
+const refreshDatasetsButton =
+    document.getElementById("refreshDatasetsButton");
+
+
+/* DOCUMENT VIEWER */
+
+const pdfCanvas =
+    document.getElementById("pdfCanvas");
+
+const pdfContext =
+    pdfCanvas.getContext("2d");
+
+const pdfViewer =
+    document.getElementById("pdfViewer");
+
+const previousPageButton =
+    document.getElementById("previousPage");
+
+const nextPageButton =
+    document.getElementById("nextPage");
+
+const pageIndicator =
+    document.getElementById("pageIndicator");
+
+const zoomOutButton =
+    document.getElementById("zoomOut");
+
+const zoomInButton =
+    document.getElementById("zoomIn");
+
+
+/* EDITOR */
+
+const editableRecordsContainer =
+    document.getElementById("editableRecords");
+
+const recordSearch =
+    document.getElementById("recordSearch");
+
+const addRecordButton =
+    document.getElementById("addRecordButton");
 
 
 /* =========================================
-   STATE
+   APPLICATION STATE
 ========================================= */
 
 let selectedFile = null;
@@ -76,6 +130,28 @@ let currentDataset = null;
 let currentUser = null;
 
 let isProcessing = false;
+
+let isPublishing = false;
+
+let isSavingDraft = false;
+
+
+/* PDF STATE */
+
+let pdfDocument = null;
+
+let currentPage = 1;
+
+let pdfZoom = 1.2;
+
+let pdfRenderTask = null;
+
+
+/* DRAFT STATE */
+
+let editingDatasetId = null;
+
+let savedDraftFilePath = null;
 
 
 /* =========================================
@@ -105,6 +181,8 @@ const divisions = {
 
 function showMessage(element, message, type = "info") {
 
+    if (!element) return;
+
     element.textContent = message;
 
     element.className = "message " + type;
@@ -118,12 +196,17 @@ function showMessage(element, message, type = "info") {
 
 async function checkSession() {
 
-    const { data, error } = await supabaseClient.auth.getSession();
+    const { data, error } =
+        await supabaseClient.auth.getSession();
 
     if (error) {
+
         console.error(error);
+
         showLogin();
+
         return;
+
     }
 
     if (data.session) {
@@ -141,9 +224,8 @@ async function checkSession() {
 
 async function verifyAdmin(user) {
 
-    const { data, error } = await supabaseClient.rpc(
-        "is_railquota_admin"
-    );
+    const { data, error } =
+        await supabaseClient.rpc("is_railquota_admin");
 
     if (error || data !== true) {
 
@@ -163,7 +245,7 @@ async function verifyAdmin(user) {
 
     currentUser = user;
 
-    showDashboard();
+    await showDashboard();
 
     return true;
 
@@ -196,7 +278,7 @@ async function showDashboard() {
    LOGIN
 ========================================= */
 
-loginForm.addEventListener("submit", async function (event) {
+loginForm.addEventListener("submit", async function(event) {
 
     event.preventDefault();
 
@@ -206,27 +288,30 @@ loginForm.addEventListener("submit", async function (event) {
 
     loginMessage.textContent = "";
 
-    const email = document.getElementById("adminEmail").value.trim();
+    const email =
+        document.getElementById("adminEmail").value.trim();
 
-    const password = document.getElementById("adminPassword").value;
+    const password =
+        document.getElementById("adminPassword").value;
 
     try {
 
-        const { data, error } = await supabaseClient.auth.signInWithPassword({
+        const { data, error } =
+            await supabaseClient.auth.signInWithPassword({
 
-            email: email,
+                email: email,
 
-            password: password
+                password: password
 
-        });
+            });
 
         if (error) throw error;
 
-        const allowed = await verifyAdmin(data.user);
-
-        if (!allowed) return;
+        await verifyAdmin(data.user);
 
     } catch (error) {
+
+        console.error(error);
 
         showMessage(
             loginMessage,
@@ -249,9 +334,10 @@ loginForm.addEventListener("submit", async function (event) {
    LOGOUT
 ========================================= */
 
-logoutButton.addEventListener("click", async function () {
+logoutButton.addEventListener("click", async function() {
 
-    const { error } = await supabaseClient.auth.signOut();
+    const { error } =
+        await supabaseClient.auth.signOut();
 
     if (error) {
 
@@ -266,11 +352,7 @@ logoutButton.addEventListener("click", async function () {
 });
 
 
-/* =========================================
-   AUTH STATE LISTENER
-========================================= */
-
-supabaseClient.auth.onAuthStateChange((event, session) => {
+supabaseClient.auth.onAuthStateChange((event) => {
 
     if (event === "SIGNED_OUT") {
 
@@ -285,7 +367,7 @@ supabaseClient.auth.onAuthStateChange((event, session) => {
    ZONE SELECTION
 ========================================= */
 
-zoneSelect.addEventListener("change", function () {
+zoneSelect.addEventListener("change", function() {
 
     const selectedZone = zoneSelect.value;
 
@@ -303,39 +385,38 @@ zoneSelect.addEventListener("change", function () {
 
     divisionSelect.appendChild(placeholder);
 
-    if (!selectedZone) {
+    if (selectedZone) {
 
-        updateUploadButton();
+        divisions[selectedZone].forEach(function(division) {
 
-        return;
+            const option = document.createElement("option");
+
+            option.value = division;
+
+            option.textContent = division;
+
+            divisionSelect.appendChild(option);
+
+        });
 
     }
-
-    divisions[selectedZone].forEach(function (division) {
-
-        const option = document.createElement("option");
-
-        option.value = division;
-
-        option.textContent = division;
-
-        divisionSelect.appendChild(option);
-
-    });
 
     updateUploadButton();
 
 });
 
 
-divisionSelect.addEventListener("change", updateUploadButton);
+divisionSelect.addEventListener(
+    "change",
+    updateUploadButton
+);
 
 
 /* =========================================
    FILE SELECTION
 ========================================= */
 
-fileInput.addEventListener("change", function () {
+fileInput.addEventListener("change", function() {
 
     selectedFile = fileInput.files[0] || null;
 
@@ -356,7 +437,8 @@ function updateFileName() {
 
     }
 
-    const sizeMB = (selectedFile.size / (1024 * 1024)).toFixed(2);
+    const sizeMB =
+        (selectedFile.size / (1024 * 1024)).toFixed(2);
 
     selectedFileName.textContent =
         selectedFile.name + " · " + sizeMB + " MB";
@@ -368,7 +450,7 @@ function updateFileName() {
    DRAG AND DROP
 ========================================= */
 
-fileDropArea.addEventListener("dragover", function (event) {
+fileDropArea.addEventListener("dragover", function(event) {
 
     event.preventDefault();
 
@@ -377,14 +459,14 @@ fileDropArea.addEventListener("dragover", function (event) {
 });
 
 
-fileDropArea.addEventListener("dragleave", function () {
+fileDropArea.addEventListener("dragleave", function() {
 
     fileDropArea.classList.remove("dragover");
 
 });
 
 
-fileDropArea.addEventListener("drop", function (event) {
+fileDropArea.addEventListener("drop", function(event) {
 
     event.preventDefault();
 
@@ -394,9 +476,7 @@ fileDropArea.addEventListener("drop", function (event) {
 
     if (!file) return;
 
-    const allowed = /\.(pdf|xlsx|xls|csv)$/i.test(file.name);
-
-    if (!allowed) {
+    if (!/\.(pdf|xlsx|xls|csv)$/i.test(file.name)) {
 
         showMessage(
             uploadMessage,
@@ -410,6 +490,8 @@ fileDropArea.addEventListener("drop", function (event) {
 
     selectedFile = file;
 
+    fileInput.value = "";
+
     updateFileName();
 
     updateUploadButton();
@@ -418,7 +500,7 @@ fileDropArea.addEventListener("drop", function (event) {
 
 
 /* =========================================
-   UPLOAD BUTTON STATE
+   UPLOAD BUTTON
 ========================================= */
 
 function updateUploadButton() {
@@ -451,9 +533,15 @@ function validateFile(file) {
 
     }
 
-    const extension = file.name.split(".").pop().toLowerCase();
+    const extension =
+        file.name.split(".").pop().toLowerCase();
 
-    const allowed = ["pdf", "xlsx", "xls", "csv"];
+    const allowed = [
+        "pdf",
+        "xlsx",
+        "xls",
+        "csv"
+    ];
 
     if (!allowed.includes(extension)) {
 
@@ -467,10 +555,10 @@ function validateFile(file) {
 
 
 /* =========================================
-   UPLOAD FORM
+   UPLOAD AND PROCESS
 ========================================= */
 
-uploadForm.addEventListener("submit", async function (event) {
+uploadForm.addEventListener("submit", async function(event) {
 
     event.preventDefault();
 
@@ -482,17 +570,23 @@ uploadForm.addEventListener("submit", async function (event) {
 
     uploadButton.textContent = "Processing file...";
 
-    showMessage(
-        uploadMessage,
-        "Reading your file. Please wait...",
-        "info"
-    );
-
     previewPanel.hidden = true;
 
     extractedRecords = [];
 
     currentDataset = null;
+
+    editingDatasetId = null;
+
+    savedDraftFilePath = null;
+
+    clearPDFViewer();
+
+    showMessage(
+        uploadMessage,
+        "Preparing your file...",
+        "info"
+    );
 
     try {
 
@@ -531,6 +625,8 @@ uploadForm.addEventListener("submit", async function (event) {
 
             file: selectedFile,
 
+            fileName: selectedFile.name,
+
             fileType: extension.toUpperCase(),
 
             records: extractedRecords,
@@ -541,9 +637,22 @@ uploadForm.addEventListener("submit", async function (event) {
 
         showPreview(result);
 
+        if (extension === "pdf") {
+
+            await openPDF(selectedFile);
+
+        } else {
+
+            pdfViewer.innerHTML =
+                '<p class="pdf-empty">Original PDF preview is available for PDF uploads. Spreadsheet records are editable on the right.</p>';
+
+            pdfCanvas = null;
+
+        }
+
         showMessage(
             uploadMessage,
-            "File processed successfully. Review the preview below.",
+            "Processing completed. Review and correct your dataset.",
             "success"
         );
 
@@ -561,7 +670,8 @@ uploadForm.addEventListener("submit", async function (event) {
 
         isProcessing = false;
 
-        uploadButton.textContent = "Upload & Process Dataset";
+        uploadButton.textContent =
+            "Upload & Process Dataset";
 
         updateUploadButton();
 
@@ -590,7 +700,7 @@ async function extractSpreadsheet(file, extension) {
 
     const records = [];
 
-    workbook.SheetNames.forEach(function (sheetName) {
+    workbook.SheetNames.forEach(function(sheetName) {
 
         const sheet = workbook.Sheets[sheetName];
 
@@ -602,7 +712,7 @@ async function extractSpreadsheet(file, extension) {
 
         });
 
-        rows.forEach(function (row, index) {
+        rows.forEach(function(row, index) {
 
             records.push({
 
@@ -623,8 +733,8 @@ async function extractSpreadsheet(file, extension) {
         records: records,
 
         extractionType: extension === "csv"
-            ? "CSV spreadsheet"
-            : "Excel workbook"
+            ? "CSV extraction"
+            : "Excel extraction"
 
     };
 
@@ -632,7 +742,7 @@ async function extractSpreadsheet(file, extension) {
 
 
 /* =========================================
-   PDF EXTRACTION
+   PDF TEXT EXTRACTION + OCR
 ========================================= */
 
 async function extractPDF(file) {
@@ -647,101 +757,245 @@ async function extractPDF(file) {
 
     const records = [];
 
-    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+    let ocrWorker = null;
 
-        const page = await pdf.getPage(pageNumber);
+    let usedOCR = false;
 
-        const content = await page.getTextContent();
+    let ocrPages = 0;
 
-        const items = content.items
-            .filter(item => item.str && item.str.trim())
-            .map(item => ({
+    try {
 
-                text: item.str.trim(),
+        for (
+            let pageNumber = 1;
+            pageNumber <= pdf.numPages;
+            pageNumber++
+        ) {
 
-                x: item.transform[4],
+            const page = await pdf.getPage(pageNumber);
 
-                y: item.transform[5]
+            const content = await page.getTextContent();
 
-            }));
+            const items = content.items
+                .filter(item => item.str && item.str.trim())
+                .map(item => ({
 
-        if (!items.length) continue;
+                    text: item.str.trim(),
 
-        /*
-           Group text items into approximate visual lines.
-           This preserves the original text and page positions.
-           It does NOT assume that all division PDFs share a table format.
-        */
+                    x: item.transform[4],
 
-        const lines = [];
+                    y: item.transform[5]
 
-        items.sort((a, b) => {
+                }));
 
-            if (Math.abs(a.y - b.y) < 3) {
 
-                return a.x - b.x;
+            /* SELECTABLE PDF TEXT */
+
+            if (items.length > 5) {
+
+                const lines = [];
+
+                items.sort((a, b) => {
+
+                    if (Math.abs(a.y - b.y) < 3) {
+
+                        return a.x - b.x;
+
+                    }
+
+                    return b.y - a.y;
+
+                });
+
+                items.forEach(function(item) {
+
+                    let line = lines.find(existing =>
+                        Math.abs(existing.y - item.y) < 3
+                    );
+
+                    if (!line) {
+
+                        line = {
+
+                            y: item.y,
+
+                            items: []
+
+                        };
+
+                        lines.push(line);
+
+                    }
+
+                    line.items.push(item);
+
+                });
+
+                lines.forEach(function(line) {
+
+                    line.items.sort((a, b) => a.x - b.x);
+
+                    const text = line.items
+                        .map(item => item.text)
+                        .join(" ")
+                        .trim();
+
+                    if (text) {
+
+                        records.push({
+
+                            page: pageNumber,
+
+                            text: text,
+
+                            method: "PDF Text"
+
+                        });
+
+                    }
+
+                });
+
+                continue;
 
             }
 
-            return b.y - a.y;
 
-        });
+            /* SCANNED PDF OCR */
 
-        items.forEach(function (item) {
+            usedOCR = true;
 
-            let line = lines.find(existing =>
-
-                Math.abs(existing.y - item.y) < 3
-
+            showMessage(
+                uploadMessage,
+                "Preparing OCR for page " +
+                pageNumber +
+                " of " +
+                pdf.numPages + "...",
+                "info"
             );
 
-            if (!line) {
 
-                line = {
+            if (!ocrWorker) {
 
-                    y: item.y,
+                if (!window.Tesseract) {
 
-                    items: []
+                    throw new Error(
+                        "Tesseract OCR failed to load. Refresh the page."
+                    );
 
-                };
+                }
 
-                lines.push(line);
+                ocrWorker = await Tesseract.createWorker(
+                    "eng",
+                    1,
+                    {
+
+                        logger: function(message) {
+
+                            if (message.status === "recognizing text") {
+
+                                const progress = Math.round(
+                                    message.progress * 100
+                                );
+
+                                showMessage(
+                                    uploadMessage,
+                                    "OCR reading page " +
+                                    pageNumber +
+                                    " of " +
+                                    pdf.numPages +
+                                    " — " +
+                                    progress +
+                                    "%",
+                                    "info"
+                                );
+
+                            }
+
+                        }
+
+                    }
+                );
 
             }
 
-            line.items.push(item);
 
-        });
+            const viewport = page.getViewport({
 
-        lines.forEach(function (line) {
+                scale: 2.5
 
-            line.items.sort((a, b) => a.x - b.x);
+            });
 
-            const text = line.items
-                .map(item => item.text)
-                .join(" ")
-                .trim();
+            const canvas = document.createElement("canvas");
 
-            if (text) {
+            const context = canvas.getContext("2d");
+
+            if (!context) {
+
+                throw new Error(
+                    "Unable to create canvas for OCR."
+                );
+
+            }
+
+            canvas.width = Math.ceil(viewport.width);
+
+            canvas.height = Math.ceil(viewport.height);
+
+            await page.render({
+
+                canvasContext: context,
+
+                viewport: viewport
+
+            }).promise;
+
+
+            const result = await ocrWorker.recognize(canvas);
+
+            const text = result.data.text || "";
+
+            const lines = text
+                .split(/\r?\n/)
+                .map(line => line.trim())
+                .filter(line => line.length > 0);
+
+            lines.forEach(function(line) {
 
                 records.push({
 
                     page: pageNumber,
 
-                    text: text
+                    text: line,
+
+                    method: "OCR"
 
                 });
 
-            }
+            });
 
-        });
+            ocrPages++;
+
+            canvas.width = 0;
+
+            canvas.height = 0;
+
+        }
+
+    } finally {
+
+        if (ocrWorker) {
+
+            await ocrWorker.terminate();
+
+        }
 
     }
+
 
     if (!records.length) {
 
         throw new Error(
-            "This PDF contains no selectable text. It may be scanned. OCR support is needed for this file."
+            "No readable text could be extracted from this PDF."
         );
 
     }
@@ -750,7 +1004,9 @@ async function extractPDF(file) {
 
         records: records,
 
-        extractionType: "PDF text extraction"
+        extractionType: usedOCR
+            ? "PDF Text + OCR (" + ocrPages + " scanned pages)"
+            : "PDF Text Extraction"
 
     };
 
@@ -772,24 +1028,20 @@ function showPreview(result) {
     summary.className = "preview-summary";
 
     summary.textContent =
-        "Division: " + currentDataset.division +
-        " · Zone: " + currentDataset.zone +
-        " · File: " + currentDataset.file.name +
-        " · Extracted records: " + extractedRecords.length +
+        "Zone: " + currentDataset.zone +
+        " · Division: " + currentDataset.division +
+        " · File: " + currentDataset.fileName +
+        " · Records: " + extractedRecords.length +
         " · Method: " + result.extractionType;
 
     previewSummary.appendChild(summary);
 
-    renderPreviewTable(extractedRecords);
+    renderEditableRecords();
 
-    /*
-       Publishing remains disabled until the database publication
-       function is configured and the dataset is reviewed.
-    */
+    publishButton.disabled = true;
 
-    publishButton.disabled = false;
-
-    publishMessage.textContent = "";
+    publishMessage.textContent =
+        "Save your reviewed dataset as a draft before publication.";
 
     previewPanel.scrollIntoView({
 
@@ -803,60 +1055,349 @@ function showPreview(result) {
 
 
 /* =========================================
-   PREVIEW TABLE RENDERER
+   EDITABLE RECORDS
 ========================================= */
 
-function renderPreviewTable(records) {
+function renderEditableRecords() {
 
-    const thead = previewTable.querySelector("thead");
+    editableRecordsContainer.innerHTML = "";
 
-    const tbody = previewTable.querySelector("tbody");
+    const searchTerm =
+        recordSearch.value.trim().toLowerCase();
 
-    thead.innerHTML = "";
+    if (!extractedRecords.length) {
 
-    tbody.innerHTML = "";
+        editableRecordsContainer.innerHTML =
+            '<p class="editor-empty">No extracted records available.</p>';
 
-    const firstRecord = records[0];
+        return;
 
-    const columns = Object.keys(firstRecord);
+    }
 
-    const headerRow = document.createElement("tr");
+    extractedRecords.forEach(function(record, index) {
 
-    columns.forEach(function (column) {
+        const text = String(record.text ?? "");
 
-        const th = document.createElement("th");
+        if (
+            searchTerm &&
+            !text.toLowerCase().includes(searchTerm)
+        ) {
 
-        th.textContent = column;
+            return;
 
-        headerRow.appendChild(th);
+        }
 
-    });
+        const card = document.createElement("div");
 
-    thead.appendChild(headerRow);
+        card.className = "editable-record";
 
-    const previewRecords = records.slice(0, 100);
 
-    previewRecords.forEach(function (record) {
+        const number = document.createElement("div");
 
-        const row = document.createElement("tr");
+        number.className = "record-number";
 
-        columns.forEach(function (column) {
+        number.textContent = index + 1;
 
-            const td = document.createElement("td");
 
-            const value = record[column];
+        const fields = document.createElement("div");
 
-            td.textContent = value instanceof Date
-                ? value.toLocaleDateString()
-                : String(value ?? "");
+        fields.className = "record-fields";
 
-            row.appendChild(td);
+
+        const textarea = document.createElement("textarea");
+
+        textarea.value = text;
+
+        textarea.setAttribute(
+            "aria-label",
+            "Edit extracted record " + (index + 1)
+        );
+
+        textarea.addEventListener("input", function() {
+
+            extractedRecords[index].text = textarea.value;
+
+            if (currentDataset) {
+
+                currentDataset.records = extractedRecords;
+
+            }
 
         });
 
-        tbody.appendChild(row);
+
+        const meta = document.createElement("div");
+
+        meta.className = "record-meta";
+
+        meta.textContent =
+            "Page " + (record.page || "—") +
+            " · " + (record.method || "Imported record");
+
+
+        const deleteButton = document.createElement("button");
+
+        deleteButton.type = "button";
+
+        deleteButton.className = "delete-record";
+
+        deleteButton.textContent = "×";
+
+        deleteButton.title = "Delete this record";
+
+        deleteButton.addEventListener("click", function() {
+
+            const confirmed = confirm(
+                "Delete this extracted record?"
+            );
+
+            if (!confirmed) return;
+
+            extractedRecords.splice(index, 1);
+
+            currentDataset.records = extractedRecords;
+
+            renderEditableRecords();
+
+            updatePreviewSummary();
+
+        });
+
+
+        fields.appendChild(textarea);
+
+        fields.appendChild(meta);
+
+        card.appendChild(number);
+
+        card.appendChild(fields);
+
+        card.appendChild(deleteButton);
+
+        editableRecordsContainer.appendChild(card);
 
     });
+
+}
+
+
+function updatePreviewSummary() {
+
+    if (!currentDataset) return;
+
+    const summary = previewSummary.querySelector(".preview-summary");
+
+    if (!summary) return;
+
+    summary.textContent =
+        "Zone: " + currentDataset.zone +
+        " · Division: " + currentDataset.division +
+        " · File: " + currentDataset.fileName +
+        " · Records: " + extractedRecords.length +
+        " · Method: " + currentDataset.extractionType;
+
+}
+
+
+recordSearch.addEventListener(
+    "input",
+    renderEditableRecords
+);
+
+
+/* =========================================
+   ADD RECORD
+========================================= */
+
+addRecordButton.addEventListener("click", function() {
+
+    if (!currentDataset) return;
+
+    extractedRecords.push({
+
+        page: currentPage || 1,
+
+        text: "",
+
+        method: "Manually added"
+
+    });
+
+    currentDataset.records = extractedRecords;
+
+    recordSearch.value = "";
+
+    renderEditableRecords();
+
+    updatePreviewSummary();
+
+    const textareas =
+        editableRecordsContainer.querySelectorAll("textarea");
+
+    if (textareas.length) {
+
+        textareas[textareas.length - 1].focus();
+
+    }
+
+});
+
+
+/* =========================================
+   PDF VIEWER
+========================================= */
+
+async function openPDF(file) {
+
+    if (!file) return;
+
+    const buffer = await file.arrayBuffer();
+
+    pdfDocument = await pdfjsLib.getDocument({
+
+        data: new Uint8Array(buffer)
+
+    }).promise;
+
+    currentPage = 1;
+
+    pdfZoom = 1.2;
+
+    await renderPDFPage();
+
+}
+
+
+async function renderPDFPage() {
+
+    if (!pdfDocument) return;
+
+    if (pdfRenderTask) {
+
+        try {
+
+            pdfRenderTask.cancel();
+
+        } catch (error) {
+
+            console.warn(error);
+
+        }
+
+    }
+
+    const page = await pdfDocument.getPage(currentPage);
+
+    const viewport = page.getViewport({
+
+        scale: pdfZoom
+
+    });
+
+    pdfCanvas.width = Math.ceil(viewport.width);
+
+    pdfCanvas.height = Math.ceil(viewport.height);
+
+    pdfCanvas.style.width = viewport.width + "px";
+
+    pdfCanvas.style.height = viewport.height + "px";
+
+    const renderContext = {
+
+        canvasContext: pdfContext,
+
+        viewport: viewport
+
+    };
+
+    try {
+
+        pdfRenderTask = page.render(renderContext);
+
+        await pdfRenderTask.promise;
+
+    } catch (error) {
+
+        if (error.name !== "RenderingCancelledException") {
+
+            throw error;
+
+        }
+
+    }
+
+    pageIndicator.textContent =
+        "Page " + currentPage + " of " + pdfDocument.numPages;
+
+    previousPageButton.disabled = currentPage <= 1;
+
+    nextPageButton.disabled =
+        currentPage >= pdfDocument.numPages;
+
+}
+
+
+previousPageButton.addEventListener("click", async function() {
+
+    if (!pdfDocument || currentPage <= 1) return;
+
+    currentPage--;
+
+    await renderPDFPage();
+
+});
+
+
+nextPageButton.addEventListener("click", async function() {
+
+    if (!pdfDocument || currentPage >= pdfDocument.numPages) return;
+
+    currentPage++;
+
+    await renderPDFPage();
+
+});
+
+
+zoomInButton.addEventListener("click", async function() {
+
+    if (!pdfDocument) return;
+
+    pdfZoom = Math.min(pdfZoom + 0.2, 3);
+
+    await renderPDFPage();
+
+});
+
+
+zoomOutButton.addEventListener("click", async function() {
+
+    if (!pdfDocument) return;
+
+    pdfZoom = Math.max(pdfZoom - 0.2, 0.5);
+
+    await renderPDFPage();
+
+});
+
+
+function clearPDFViewer() {
+
+    pdfDocument = null;
+
+    currentPage = 1;
+
+    pdfZoom = 1.2;
+
+    pdfCanvas.width = 0;
+
+    pdfCanvas.height = 0;
+
+    pageIndicator.textContent = "Page 0 of 0";
+
+    previousPageButton.disabled = true;
+
+    nextPageButton.disabled = true;
 
 }
 
@@ -865,7 +1406,13 @@ function renderPreviewTable(records) {
    CANCEL PREVIEW
 ========================================= */
 
-cancelPreviewButton.addEventListener("click", function () {
+cancelPreviewButton.addEventListener("click", function() {
+
+    const confirmed = confirm(
+        "Close this review? Unsaved corrections will be lost."
+    );
+
+    if (!confirmed) return;
 
     previewPanel.hidden = true;
 
@@ -873,28 +1420,187 @@ cancelPreviewButton.addEventListener("click", function () {
 
     currentDataset = null;
 
+    editingDatasetId = null;
+
+    savedDraftFilePath = null;
+
+    clearPDFViewer();
+
     publishMessage.textContent = "";
 
 });
 
 
 /* =========================================
+   SAVE DRAFT
+========================================= */
+
+saveDraftButton.addEventListener("click", saveCurrentDraft);
+
+
+async function saveCurrentDraft() {
+
+    if (!currentDataset || !currentUser || isSavingDraft) return;
+
+    isSavingDraft = true;
+
+    saveDraftButton.disabled = true;
+
+    saveDraftButton.textContent = "Saving...";
+
+    try {
+
+        let filePath = savedDraftFilePath;
+
+        /* UPLOAD ORIGINAL FILE ONLY ON FIRST SAVE */
+
+        if (!filePath) {
+
+            const safeName =
+                currentDataset.fileName.replace(
+                    /[^a-zA-Z0-9._-]/g,
+                    "_"
+                );
+
+            filePath =
+                currentDataset.zone + "/" +
+                currentDataset.division + "/" +
+                Date.now() + "_" + safeName;
+
+            const { error: storageError } =
+                await supabaseClient
+                    .storage
+                    .from("railquota-files")
+                    .upload(filePath, currentDataset.file, {
+
+                        upsert: false,
+
+                        contentType:
+                            currentDataset.file.type || undefined
+
+                    });
+
+            if (storageError) throw storageError;
+
+            savedDraftFilePath = filePath;
+
+        }
+
+
+        /* SAVE OR UPDATE DATABASE DRAFT */
+
+        const draftData = {
+
+            zone: currentDataset.zone,
+
+            division: currentDataset.division,
+
+            file_name: currentDataset.fileName,
+
+            file_type: currentDataset.fileType,
+
+            file_path: filePath,
+
+            records: extractedRecords,
+
+            status: "draft",
+
+            uploaded_by: currentUser.id
+
+        };
+
+
+        let response;
+
+        if (editingDatasetId) {
+
+            response = await supabaseClient
+                .from("railquota_datasets")
+                .update({
+
+                    records: extractedRecords
+
+                })
+                .eq("id", editingDatasetId)
+                .eq("status", "draft")
+                .select()
+                .single();
+
+        } else {
+
+            response = await supabaseClient
+                .from("railquota_datasets")
+                .insert(draftData)
+                .select()
+                .single();
+
+        }
+
+        if (response.error) throw response.error;
+
+        editingDatasetId = response.data.id;
+
+        publishButton.disabled = false;
+
+        showMessage(
+            publishMessage,
+            "Draft saved successfully. You can now publish it.",
+            "success"
+        );
+
+        await loadDatasets();
+
+    } catch (error) {
+
+        console.error(error);
+
+        showMessage(
+            publishMessage,
+            error.message || "Unable to save draft.",
+            "error"
+        );
+
+    } finally {
+
+        isSavingDraft = false;
+
+        saveDraftButton.disabled = false;
+
+        saveDraftButton.textContent = "Save Draft";
+
+    }
+
+}
+
+
+/* =========================================
    PUBLISH DATASET
 ========================================= */
 
-publishButton.addEventListener("click", async function () {
+publishButton.addEventListener("click", async function() {
 
-    if (!currentDataset || !currentUser) return;
+    if (
+        !currentDataset ||
+        !currentUser ||
+        !editingDatasetId ||
+        isPublishing
+    ) {
+
+        return;
+
+    }
 
     const confirmed = confirm(
 
         "Publish this dataset for " +
         currentDataset.division +
-        "?\n\nThe currently published dataset for this division will be archived."
+        "?\n\nThe previously published dataset for this division will be archived."
 
     );
 
     if (!confirmed) return;
+
+    isPublishing = true;
 
     publishButton.disabled = true;
 
@@ -902,93 +1608,33 @@ publishButton.addEventListener("click", async function () {
 
     try {
 
-        /*
-           1. Upload original file to private Storage.
-        */
+        /* SAVE LATEST EDITS FIRST */
 
-        const safeName = currentDataset.file.name.replace(
-            /[^a-zA-Z0-9._-]/g,
-            "_"
-        );
+        const { error: updateError } =
+            await supabaseClient
+                .from("railquota_datasets")
+                .update({
 
-        const filePath =
-            currentDataset.zone + "/" +
-            currentDataset.division + "/" +
-            Date.now() + "_" + safeName;
+                    records: extractedRecords
 
-        const { error: storageError } = await supabaseClient
-            .storage
-            .from("railquota-files")
-            .upload(filePath, currentDataset.file, {
+                })
+                .eq("id", editingDatasetId)
+                .eq("status", "draft");
 
-                upsert: false,
-
-                contentType: currentDataset.file.type || undefined
-
-            });
-
-        if (storageError) throw storageError;
+        if (updateError) throw updateError;
 
 
-        /*
-           2. Save extracted records as a draft.
-        */
+        /* PUBLISH USING SECURE SUPABASE FUNCTION */
 
-        const { data: draft, error: insertError } = await supabaseClient
-            .from("railquota_datasets")
-            .insert({
-
-                zone: currentDataset.zone,
-
-                division: currentDataset.division,
-
-                file_name: currentDataset.file.name,
-
-                file_type: currentDataset.fileType,
-
-                file_path: filePath,
-
-                records: currentDataset.records,
-
-                status: "draft",
-
-                uploaded_by: currentUser.id
-
-            })
-            .select()
-            .single();
-
-        if (insertError) throw insertError;
-
-
-        /*
-           3. Publish through a database function.
-
-           This function will archive the old version, publish the
-           new version, and update the current dataset pointer
-           atomically. We will create it in Supabase next.
-        */
-
-        const { error: publishError } = await supabaseClient.rpc(
-
-            "publish_railquota_dataset",
-
-            {
-
-                p_dataset_id: draft.id
-
-            }
-
-        );
-
-        if (publishError) {
-
-            throw new Error(
-                "Draft saved, but publication failed: " +
-                publishError.message
+        const { error: publishError } =
+            await supabaseClient.rpc(
+                "publish_railquota_dataset",
+                {
+                    p_dataset_id: editingDatasetId
+                }
             );
 
-        }
+        if (publishError) throw publishError;
 
 
         showMessage(
@@ -996,6 +1642,9 @@ publishButton.addEventListener("click", async function () {
             "Dataset published successfully!",
             "success"
         );
+
+
+        /* RESET WORKSPACE */
 
         uploadForm.reset();
 
@@ -1014,11 +1663,18 @@ publishButton.addEventListener("click", async function () {
 
         currentDataset = null;
 
+        editingDatasetId = null;
+
+        savedDraftFilePath = null;
+
+        clearPDFViewer();
+
         updateUploadButton();
 
         await loadDatasets();
 
-        setTimeout(function () {
+
+        setTimeout(function() {
 
             previewPanel.hidden = true;
 
@@ -1037,7 +1693,9 @@ publishButton.addEventListener("click", async function () {
 
     } finally {
 
-        publishButton.disabled = false;
+        isPublishing = false;
+
+        publishButton.disabled = !editingDatasetId;
 
         publishButton.textContent = "Publish Dataset";
 
@@ -1060,28 +1718,37 @@ async function loadDatasets() {
 
     try {
 
-        const { data, error } = await supabaseClient
-            .from("railquota_datasets")
-            .select("*")
-            .order("uploaded_at", { ascending: false });
+        const { data, error } =
+            await supabaseClient
+                .from("railquota_datasets")
+                .select("*")
+                .order("uploaded_at", {
+
+                    ascending: false
+
+                });
 
         if (error) throw error;
 
         const published = data.filter(item =>
-
             item.status === "published"
-
         );
 
         const archived = data.filter(item =>
-
             item.status === "archived"
-
         );
 
-        renderDatasetList(currentDatasets, published, "published");
+        renderDatasetList(
+            currentDatasets,
+            published,
+            "published"
+        );
 
-        renderDatasetList(uploadHistory, archived, "archived");
+        renderDatasetList(
+            uploadHistory,
+            archived,
+            "archived"
+        );
 
     } catch (error) {
 
@@ -1099,7 +1766,7 @@ async function loadDatasets() {
 
 
 /* =========================================
-   DATASET LIST RENDERER
+   DATASET LIST
 ========================================= */
 
 function renderDatasetList(container, datasets, type) {
@@ -1115,7 +1782,7 @@ function renderDatasetList(container, datasets, type) {
 
     }
 
-    datasets.forEach(function (dataset) {
+    datasets.forEach(function(dataset) {
 
         const item = document.createElement("div");
 
@@ -1143,7 +1810,8 @@ function renderDatasetList(container, datasets, type) {
 
         const badge = document.createElement("span");
 
-        badge.className = "dataset-badge " +
+        badge.className =
+            "dataset-badge " +
             (type === "archived" ? "archived" : "");
 
         badge.textContent = type;
@@ -1167,11 +1835,16 @@ function renderDatasetList(container, datasets, type) {
    REFRESH BUTTON
 ========================================= */
 
-refreshDatasetsButton.addEventListener("click", loadDatasets);
+refreshDatasetsButton.addEventListener(
+    "click",
+    loadDatasets
+);
 
 
 /* =========================================
    INITIALISE
 ========================================= */
+
+clearPDFViewer();
 
 checkSession();
