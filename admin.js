@@ -1,10 +1,13 @@
+```javascript
 /* =========================================================
    RAILQUOTA ADMIN
-   EXCEL-ONLY WORKBOOK EDITOR
+   EXCEL WORKBOOK EDITOR + STRUCTURED DATA EXTRACTION
 ========================================================= */
 
 
-/* 1. SUPABASE */
+/* =========================================================
+   1. SUPABASE
+========================================================= */
 
 const SUPABASE_URL =
     "https://veluyxzcrxnpuezhiury.supabase.co";
@@ -19,14 +22,10 @@ const supabaseClient = window.supabase.createClient(
 
 const STORAGE_BUCKET = "railquota-files";
 
-function setEditorStatus(message) {
-    const status = document.getElementById("editorStatus");
 
-    if (status) {
-        status.textContent = message;
-    }
-}
-/* 2. GLOBAL STATE */
+/* =========================================================
+   2. GLOBAL STATE
+========================================================= */
 
 let currentUser = null;
 let selectedFile = null;
@@ -39,7 +38,9 @@ let isSaving = false;
 let isDirty = false;
 
 
-/* 3. DIVISIONS */
+/* =========================================================
+   3. DIVISIONS
+========================================================= */
 
 const DIVISIONS = {
     NCR: ["Jhansi", "Agra", "Prayagraj"],
@@ -47,7 +48,9 @@ const DIVISIONS = {
 };
 
 
-/* 4. DOM HELPERS */
+/* =========================================================
+   4. DOM HELPERS
+========================================================= */
 
 const $ = id => document.getElementById(id);
 
@@ -91,14 +94,24 @@ const currentDatasets = $("currentDatasets");
 const uploadHistory = $("uploadHistory");
 
 
-/* 5. HELPERS */
+/* =========================================================
+   5. HELPERS
+========================================================= */
 
 function showMessage(element, message, type = "") {
+    if (!element) return;
+
     element.textContent = message;
     element.className = "message";
 
     if (type) {
         element.classList.add(type);
+    }
+}
+
+function setEditorStatus(message) {
+    if (editorStatus) {
+        editorStatus.textContent = message;
     }
 }
 
@@ -122,7 +135,10 @@ function getExtension(filename) {
 
 function markDirty() {
     isDirty = true;
-    publishButton.disabled = true;
+
+    if (publishButton) {
+        publishButton.disabled = true;
+    }
 
     setEditorStatus(
         "Unsaved changes. Save a new draft before publishing."
@@ -130,6 +146,8 @@ function markDirty() {
 }
 
 function updateUploadButton() {
+    if (!uploadButton) return;
+
     uploadButton.disabled = !(
         zoneSelect.value &&
         divisionSelect.value &&
@@ -138,7 +156,9 @@ function updateUploadButton() {
 }
 
 
-/* 6. AUTHENTICATION */
+/* =========================================================
+   6. AUTHENTICATION
+========================================================= */
 
 function showLogin() {
     loginScreen.hidden = false;
@@ -164,6 +184,7 @@ async function verifyAdmin() {
 
     if (adminError || data !== true) {
         await supabaseClient.auth.signOut();
+
         showLogin();
 
         showMessage(
@@ -222,6 +243,7 @@ loginForm.addEventListener("submit", async event => {
             error.message,
             "error"
         );
+
     } finally {
         setLoading(loginButton, false);
     }
@@ -245,7 +267,9 @@ supabaseClient.auth.onAuthStateChange((event, session) => {
 });
 
 
-/* 7. ZONE AND DIVISION */
+/* =========================================================
+   7. ZONE AND DIVISION
+========================================================= */
 
 zoneSelect.addEventListener("change", () => {
     const zone = zoneSelect.value;
@@ -275,7 +299,9 @@ divisionSelect.addEventListener(
 );
 
 
-/* 8. FILE SELECTION */
+/* =========================================================
+   8. FILE SELECTION
+========================================================= */
 
 function selectFile(file) {
     if (!file) return;
@@ -319,6 +345,7 @@ fileInput.addEventListener("change", () => {
 
 dropArea.addEventListener("dragover", event => {
     event.preventDefault();
+
     dropArea.classList.add("drag-over");
 });
 
@@ -335,7 +362,9 @@ dropArea.addEventListener("drop", event => {
 });
 
 
-/* 9. PROCESS EXCEL */
+/* =========================================================
+   9. PROCESS EXCEL
+========================================================= */
 
 uploadForm.addEventListener("submit", async event => {
     event.preventDefault();
@@ -370,7 +399,9 @@ uploadForm.addEventListener("submit", async event => {
         });
 
         if (!workbook.SheetNames.length) {
-            throw new Error("This workbook contains no worksheets.");
+            throw new Error(
+                "This workbook contains no worksheets."
+            );
         }
 
         activeSheetName = workbook.SheetNames[0];
@@ -407,7 +438,9 @@ uploadForm.addEventListener("submit", async event => {
             "success"
         );
 
-        setEditorStatus("Workbook loaded. Ready for editing.");
+        setEditorStatus(
+            "Workbook loaded. Ready for editing."
+        );
 
         previewPanel.scrollIntoView({
             behavior: "smooth"
@@ -424,12 +457,15 @@ uploadForm.addEventListener("submit", async event => {
 
     } finally {
         setLoading(uploadButton, false);
+
         updateUploadButton();
     }
 });
 
 
-/* 10. WORKSHEET TABS */
+/* =========================================================
+   10. WORKSHEET TABS
+========================================================= */
 
 function renderSheetTabs() {
     sheetTabs.innerHTML = "";
@@ -463,7 +499,9 @@ function renderSheetTabs() {
 }
 
 
-/* 11. CELL DISPLAY */
+/* =========================================================
+   11. CELL DISPLAY
+========================================================= */
 
 function displayCell(cell) {
     if (!cell || cell.v === undefined || cell.v === null) {
@@ -476,7 +514,9 @@ function displayCell(cell) {
 }
 
 
-/* 12. RENDER SPREADSHEET */
+/* =========================================================
+   12. RENDER SPREADSHEET
+========================================================= */
 
 function renderSpreadsheet() {
     const sheet = workbook.Sheets[activeSheetName];
@@ -512,6 +552,7 @@ function renderSpreadsheet() {
     }
 
     thead.appendChild(headerRow);
+
     table.appendChild(thead);
 
     const tbody = document.createElement("tbody");
@@ -580,7 +621,9 @@ function renderSpreadsheet() {
 }
 
 
-/* 13. SELECT AND EDIT CELL */
+/* =========================================================
+   13. SELECT AND EDIT CELL
+========================================================= */
 
 function selectCell(address) {
     commitSelectedCell();
@@ -630,6 +673,7 @@ function commitSelectedCell() {
 
     if (value === "") {
         delete sheet[address];
+
     } else if (value.startsWith("=")) {
         sheet[address] = {
             ...existing,
@@ -638,6 +682,7 @@ function commitSelectedCell() {
         };
 
         delete sheet[address].w;
+
     } else {
         const newCell = {
             ...existing,
@@ -672,7 +717,9 @@ cellValueInput.addEventListener("keydown", event => {
 });
 
 
-/* 14. UPDATE RANGE */
+/* =========================================================
+   14. UPDATE RANGE
+========================================================= */
 
 function updateSheetRange(sheet) {
     const addresses = Object.keys(sheet).filter(key =>
@@ -693,6 +740,7 @@ function updateSheetRange(sheet) {
             r: Math.min(...positions.map(p => p.r)),
             c: Math.min(...positions.map(p => p.c))
         },
+
         e: {
             r: Math.max(...positions.map(p => p.r)),
             c: Math.max(...positions.map(p => p.c))
@@ -703,7 +751,9 @@ function updateSheetRange(sheet) {
 }
 
 
-/* 15. ADD ROW */
+/* =========================================================
+   15. ADD ROW
+========================================================= */
 
 $("addRowButton").addEventListener("click", () => {
     commitSelectedCell();
@@ -724,7 +774,9 @@ $("addRowButton").addEventListener("click", () => {
 });
 
 
-/* 16. ADD COLUMN */
+/* =========================================================
+   16. ADD COLUMN
+========================================================= */
 
 $("addColumnButton").addEventListener("click", () => {
     commitSelectedCell();
@@ -745,7 +797,9 @@ $("addColumnButton").addEventListener("click", () => {
 });
 
 
-/* 17. DELETE ROW */
+/* =========================================================
+   17. DELETE ROW
+========================================================= */
 
 $("deleteRowButton").addEventListener("click", () => {
     if (!selectedCell) {
@@ -807,16 +861,20 @@ $("deleteRowButton").addEventListener("click", () => {
     }
 
     selectedCell = null;
+
     cellValueInput.value = "";
 
     updateSheetRange(sheet);
 
     markDirty();
+
     renderSpreadsheet();
 });
 
 
-/* 18. DELETE COLUMN */
+/* =========================================================
+   18. DELETE COLUMN
+========================================================= */
 
 $("deleteColumnButton").addEventListener("click", () => {
     if (!selectedCell) {
@@ -878,21 +936,30 @@ $("deleteColumnButton").addEventListener("click", () => {
     }
 
     selectedCell = null;
+
     cellValueInput.value = "";
 
     updateSheetRange(sheet);
 
     markDirty();
+
     renderSpreadsheet();
 });
 
 
-/* 19. SEARCH */
+/* =========================================================
+   19. SEARCH
+========================================================= */
 
-gridSearch.addEventListener("input", renderSpreadsheet);
+gridSearch.addEventListener(
+    "input",
+    renderSpreadsheet
+);
 
 
-/* 20. ADD WORKSHEET */
+/* =========================================================
+   20. ADD WORKSHEET
+========================================================= */
 
 $("addSheetButton").addEventListener("click", () => {
     const name = prompt("Enter the new worksheet name:");
@@ -903,7 +970,10 @@ $("addSheetButton").addEventListener("click", () => {
         name.length > 31 ||
         /[\\/?*\[\]:]/.test(name)
     ) {
-        alert("Invalid worksheet name. Excel sheet names must be 31 characters or fewer.");
+        alert(
+            "Invalid worksheet name. Excel sheet names must be 31 characters or fewer."
+        );
+
         return;
     }
 
@@ -925,6 +995,7 @@ $("addSheetButton").addEventListener("click", () => {
     ]);
 
     activeSheetName = name;
+
     selectedCell = null;
 
     markDirty();
@@ -934,7 +1005,9 @@ $("addSheetButton").addEventListener("click", () => {
 });
 
 
-/* 21. DOWNLOAD EDITED EXCEL */
+/* =========================================================
+   21. DOWNLOAD EDITED EXCEL
+========================================================= */
 
 $("downloadWorkbookButton").addEventListener("click", () => {
     commitSelectedCell();
@@ -963,12 +1036,16 @@ $("downloadWorkbookButton").addEventListener("click", () => {
         URL.revokeObjectURL(url);
 
     } catch (error) {
-        alert("Could not download workbook: " + error.message);
+        alert(
+            "Could not download workbook: " + error.message
+        );
     }
 });
 
 
-/* 22. DATABASE SNAPSHOT */
+/* =========================================================
+   22. DATABASE SNAPSHOT
+========================================================= */
 
 function createWorkbookSnapshot() {
     commitSelectedCell();
@@ -1011,7 +1088,9 @@ function createWorkbookSnapshot() {
 }
 
 
-/* 23. UPLOAD ORIGINAL FILE */
+/* =========================================================
+   23. UPLOAD ORIGINAL FILE
+========================================================= */
 
 async function uploadOriginalFile(datasetId) {
     const safeName = review.file.name.replace(
@@ -1035,7 +1114,9 @@ async function uploadOriginalFile(datasetId) {
 }
 
 
-/* 24. UPLOAD EDITED EXCEL */
+/* =========================================================
+   24. UPLOAD EDITED EXCEL
+========================================================= */
 
 async function uploadEditedFile(datasetId) {
     commitSelectedCell();
@@ -1065,9 +1146,299 @@ async function uploadEditedFile(datasetId) {
 }
 
 
-/* 25. SAVE DRAFT */
+/* =========================================================
+   25. EXCEL HEADER DETECTION
+========================================================= */
 
-$("saveDraftButton").addEventListener("click", saveDraft);
+function cleanHeader(value) {
+    return String(value ?? "")
+        .trim()
+        .toLowerCase()
+        .replace(/[\n\r._-]+/g, " ")
+        .replace(/\s+/g, " ");
+}
+
+
+function cellText(value) {
+    if (value === null || value === undefined) {
+        return "";
+    }
+
+    return String(value).trim();
+}
+
+
+function isTrainNumber(value) {
+    const text = cellText(value).replace(/\s/g, "");
+
+    return /^\d{4,6}$/.test(text);
+}
+
+
+function getHeaderType(header) {
+    const h = cleanHeader(header);
+
+    if (/^(s no|serial no|serial number|sr no|sr number|index|#)$/.test(h))
+        return "serial";
+
+    if (/^(train no|train number|train num|train #|train)$/.test(h))
+        return "train_number";
+
+    if (/^(from|origin|source|starting station|start station)$/.test(h))
+        return "origin";
+
+    if (/^(to|destination|dest|upto|up to)$/.test(h))
+        return "destination";
+
+    if (/^(station code|stn code|station id)$/.test(h))
+        return "station_code";
+
+    if (/^(station name|station|stn name)$/.test(h))
+        return "station_name";
+
+    if (/^(departure|departure time|dep time|time)$/.test(h))
+        return "departure_time";
+
+    if (/^(days|train days|frequency|runs on|running days)$/.test(h))
+        return "frequency";
+
+    if (/^(train name|name of train)$/.test(h))
+        return "train_name";
+
+    if (/^(arrival|arrival time|arr time)$/.test(h))
+        return "arrival";
+
+    return "coach";
+}
+
+
+/* =========================================================
+   26. EXTRACT TRAIN RECORDS
+========================================================= */
+
+function extractTrainRecords() {
+    if (!workbook || !review) {
+        throw new Error(
+            "No workbook is currently loaded."
+        );
+    }
+
+    const records = [];
+
+    workbook.SheetNames.forEach(sheetName => {
+        const sheet = workbook.Sheets[sheetName];
+
+        if (!sheet || !sheet["!ref"]) return;
+
+        const rows = XLSX.utils.sheet_to_json(sheet, {
+            header: 1,
+            defval: "",
+            raw: false,
+            blankrows: false
+        });
+
+        let activeHeaders = null;
+        let headerTypes = null;
+
+        let sectionStationName = "";
+        let sectionStationCode = "";
+
+        rows.forEach((row, rowIndex) => {
+            const values = row.map(cellText);
+
+            const normalized = values.map(cleanHeader);
+
+            const trainColumn = normalized.findIndex(header =>
+                getHeaderType(header) === "train_number"
+            );
+
+            /*
+             * Detect header rows.
+             */
+
+            if (trainColumn !== -1) {
+                activeHeaders = values;
+                headerTypes = normalized.map(getHeaderType);
+
+                return;
+            }
+
+            const nonEmpty = values.filter(Boolean);
+
+            /*
+             * Detect station section headings.
+             */
+
+            if (
+                nonEmpty.length === 1 &&
+                !isTrainNumber(nonEmpty[0]) &&
+                !activeHeaders
+            ) {
+                sectionStationName = nonEmpty[0];
+                return;
+            }
+
+            if (!activeHeaders || !headerTypes) return;
+
+            const numberIndex =
+                headerTypes.indexOf("train_number");
+
+            const trainNumber =
+                values[numberIndex] || "";
+
+            if (!isTrainNumber(trainNumber)) {
+                if (
+                    nonEmpty.length === 1 &&
+                    nonEmpty[0].length > 2
+                ) {
+                    sectionStationName = nonEmpty[0];
+                }
+
+                return;
+            }
+
+            const record = {
+                dataset_id: null,
+
+                zone: review.zone,
+                division: review.division,
+
+                train_number: trainNumber.replace(/\s/g, ""),
+
+                origin: "",
+                destination: "",
+
+                station_code: sectionStationCode,
+                station_name: sectionStationName,
+
+                departure_time: "",
+                frequency: "",
+
+                coach_quotas: {},
+
+                source_sheet: sheetName,
+                source_row: rowIndex + 1
+            };
+
+            headerTypes.forEach((type, colIndex) => {
+                const header = activeHeaders[colIndex];
+
+                const value = values[colIndex] ?? "";
+
+                if (!value) return;
+
+                switch (type) {
+                    case "train_number":
+                    case "serial":
+                    case "train_name":
+                    case "arrival":
+                        break;
+
+                    case "origin":
+                        record.origin = value;
+                        break;
+
+                    case "destination":
+                        record.destination = value;
+                        break;
+
+                    case "station_code":
+                        record.station_code = value;
+                        break;
+
+                    case "station_name":
+                        record.station_name = value;
+                        break;
+
+                    case "departure_time":
+                        record.departure_time = value;
+                        break;
+
+                    case "frequency":
+                        record.frequency = value;
+                        break;
+
+                    case "coach":
+                        record.coach_quotas[header.trim()] = value;
+                        break;
+                }
+            });
+
+            const hasUsefulData =
+                record.origin ||
+                record.destination ||
+                record.station_name ||
+                record.departure_time ||
+                Object.keys(record.coach_quotas).length;
+
+            if (hasUsefulData) {
+                records.push(record);
+            }
+        });
+    });
+
+    if (!records.length) {
+        throw new Error(
+            "No train records detected. Check for a Train No or Train Number header."
+        );
+    }
+
+    return records;
+}
+
+
+/* =========================================================
+   27. SAVE STRUCTURED TRAIN RECORDS
+========================================================= */
+
+async function saveStructuredTrainRecords(datasetId) {
+    const records = extractTrainRecords();
+
+    /*
+     * Delete only rows belonging to this draft.
+     */
+
+    const { error: deleteError } = await supabaseClient
+        .from("railquota_trains")
+        .delete()
+        .eq("dataset_id", datasetId);
+
+    if (deleteError) throw deleteError;
+
+    const rows = records.map(record => ({
+        ...record,
+        dataset_id: datasetId
+    }));
+
+    /*
+     * Insert in batches.
+     */
+
+    const batchSize = 500;
+
+    for (let i = 0; i < rows.length; i += batchSize) {
+        const batch = rows.slice(i, i + batchSize);
+
+        const { error } = await supabaseClient
+            .from("railquota_trains")
+            .insert(batch);
+
+        if (error) throw error;
+    }
+
+    return records.length;
+}
+
+
+/* =========================================================
+   28. SAVE DRAFT
+========================================================= */
+
+$("saveDraftButton").addEventListener(
+    "click",
+    saveDraft
+);
+
 
 async function saveDraft() {
     if (isSaving || !review || !workbook) return;
@@ -1091,10 +1462,17 @@ async function saveDraft() {
                 .insert({
                     zone: review.zone,
                     division: review.division,
+
                     file_name: review.file.name,
-                    file_type: getExtension(review.file.name).toUpperCase(),
+
+                    file_type: getExtension(
+                        review.file.name
+                    ).toUpperCase(),
+
                     records: snapshot,
+
                     status: "draft",
+
                     uploaded_by: currentUser.id
                 })
                 .select("id")
@@ -1103,6 +1481,7 @@ async function saveDraft() {
             if (error) throw error;
 
             datasetId = data.id;
+
             savedDatasetId = datasetId;
 
         } else {
@@ -1110,8 +1489,12 @@ async function saveDraft() {
                 .from("railquota_datasets")
                 .update({
                     records: snapshot,
+
                     file_name: review.file.name,
-                    file_type: getExtension(review.file.name).toUpperCase()
+
+                    file_type: getExtension(
+                        review.file.name
+                    ).toUpperCase()
                 })
                 .eq("id", datasetId)
                 .eq("status", "draft")
@@ -1121,13 +1504,28 @@ async function saveDraft() {
             if (error) throw error;
 
             if (!data) {
-                throw new Error("Draft could not be updated.");
+                throw new Error(
+                    "Draft could not be updated."
+                );
             }
         }
 
-        const originalPath = await uploadOriginalFile(datasetId);
+        /*
+         * Upload original workbook.
+         */
+
+        const originalPath =
+            await uploadOriginalFile(datasetId);
+
+        /*
+         * Upload edited workbook.
+         */
 
         await uploadEditedFile(datasetId);
+
+        /*
+         * Update original file path.
+         */
 
         const { error: pathError } = await supabaseClient
             .from("railquota_datasets")
@@ -1139,15 +1537,30 @@ async function saveDraft() {
 
         if (pathError) throw pathError;
 
+        /*
+         * Extract structured train data.
+         */
+
+        setEditorStatus(
+            "Extracting train and quota information..."
+        );
+
+        const totalRecords =
+            await saveStructuredTrainRecords(datasetId);
+
         isDirty = false;
 
         publishButton.disabled = false;
 
-        setEditorStatus("Draft saved. No public data has changed.");
+        setEditorStatus(
+            `Draft saved. ${totalRecords} train records extracted successfully.`
+        );
 
         showMessage(
             publishMessage,
-            "Draft saved successfully! You can now publish it when ready.",
+
+            `Draft saved successfully! ${totalRecords} train records extracted. You can now publish this dataset.`,
+
             "success"
         );
 
@@ -1170,7 +1583,9 @@ async function saveDraft() {
 }
 
 
-/* 26. PUBLISH */
+/* =========================================================
+   29. PUBLISH
+========================================================= */
 
 publishButton.addEventListener("click", async () => {
     if (!savedDatasetId) {
@@ -1200,7 +1615,11 @@ publishButton.addEventListener("click", async () => {
 
     if (!confirmed) return;
 
-    setLoading(publishButton, true, "Publishing...");
+    setLoading(
+        publishButton,
+        true,
+        "Publishing..."
+    );
 
     try {
         const { error } = await supabaseClient.rpc(
@@ -1216,13 +1635,17 @@ publishButton.addEventListener("click", async () => {
 
         showMessage(
             publishMessage,
+
             "Published successfully! The new dataset is now the current version.",
+
             "success"
         );
 
         publishButton.disabled = true;
 
-        setEditorStatus("Dataset published successfully.");
+        setEditorStatus(
+            "Dataset published successfully."
+        );
 
         await loadDatasets();
 
@@ -1245,7 +1668,9 @@ publishButton.addEventListener("click", async () => {
 });
 
 
-/* 27. CANCEL REVIEW */
+/* =========================================================
+   30. CANCEL REVIEW
+========================================================= */
 
 $("cancelPreviewButton").addEventListener("click", () => {
     if (!confirm("Discard this current review?")) return;
@@ -1256,7 +1681,9 @@ $("cancelPreviewButton").addEventListener("click", () => {
 
     selectedFile = null;
     savedDatasetId = null;
+
     review = null;
+
     isDirty = false;
 
     fileInput.value = "";
@@ -1274,7 +1701,9 @@ $("cancelPreviewButton").addEventListener("click", () => {
 });
 
 
-/* 28. LOAD DATASETS */
+/* =========================================================
+   31. LOAD DATASETS
+========================================================= */
 
 async function loadDatasets() {
     await loadCurrentDatasets();
@@ -1282,7 +1711,9 @@ async function loadDatasets() {
 }
 
 
-/* 29. CURRENT DATASETS */
+/* =========================================================
+   32. CURRENT DATASETS
+========================================================= */
 
 async function loadCurrentDatasets() {
     currentDatasets.innerHTML =
@@ -1324,8 +1755,10 @@ async function loadCurrentDatasets() {
             currentDatasets.appendChild(
                 createDatasetCard({
                     ...item.railquota_datasets,
+
                     zone: item.zone,
                     division: item.division,
+
                     uploaded_at: item.updated_at
                 })
             );
@@ -1340,7 +1773,9 @@ async function loadCurrentDatasets() {
 }
 
 
-/* 30. HISTORY */
+/* =========================================================
+   33. HISTORY
+========================================================= */
 
 async function loadUploadHistory() {
     uploadHistory.innerHTML =
@@ -1381,7 +1816,9 @@ async function loadUploadHistory() {
 }
 
 
-/* 31. DATASET CARD */
+/* =========================================================
+   34. DATASET CARD
+========================================================= */
 
 function createDatasetCard(dataset) {
     const card = document.createElement("div");
@@ -1418,7 +1855,9 @@ function createDatasetCard(dataset) {
 }
 
 
-/* 32. REFRESH */
+/* =========================================================
+   35. REFRESH
+========================================================= */
 
 $("refreshDatasetsButton").addEventListener(
     "click",
@@ -1426,15 +1865,20 @@ $("refreshDatasetsButton").addEventListener(
 );
 
 
-/* 33. INITIALISE */
+/* =========================================================
+   36. INITIALISE
+========================================================= */
 
 async function initialiseAdmin() {
     try {
         await verifyAdmin();
+
     } catch (error) {
         console.error(error);
+
         showLogin();
     }
 }
 
 initialiseAdmin();
+```
