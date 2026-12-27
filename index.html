@@ -6,115 +6,141 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#171b3e">
 
-    <title>RailQuota | Admin Panel</title>
+    <title>RailQuota | Admin</title>
 
+    <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap"
+        rel="stylesheet">
 
+    <!-- Stylesheet -->
     <link rel="stylesheet" href="admin.css">
 
+    <!-- Libraries -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
     <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+
 </head>
 
 <body>
 
-    <!-- LOGIN -->
+    <!-- =====================================================
+         LOGIN SCREEN
+    ====================================================== -->
 
     <section id="loginScreen" class="login-screen">
 
-        <div class="login-card">
+        <div class="login-container">
 
-            <div class="brand-mark">RQ</div>
+            <div class="login-brand">
+                <h1>RailQuota</h1>
+                <p>Administration Portal</p>
+            </div>
 
-            <h1>RailQuota</h1>
-            <p class="login-subtitle">Administration Portal</p>
+            <!-- LOGIN -->
 
-            <form id="loginForm">
+            <div class="auth-box">
 
-                <label for="email">Email Address</label>
-                <input
-                    type="email"
-                    id="email"
-                    placeholder="Enter admin email"
-                    required
-                >
+                <h2>Welcome Back</h2>
 
-                <label for="password">Password</label>
-                <input
-                    type="password"
-                    id="password"
-                    placeholder="Enter password"
-                    required
-                >
+                <p class="section-description">
+                    Sign in to manage railway quota datasets.
+                </p>
 
-                <button type="submit" class="primary-button login-button">
-                    Sign In
-                </button>
+                <form id="loginForm">
 
-                <p id="loginMessage" class="message"></p>
+                    <div class="form-group">
+                        <label for="adminEmail">Email Address</label>
 
-            </form>
+                        <input
+                            type="email"
+                            id="adminEmail"
+                            placeholder="Enter your email"
+                            required
+                        >
+                    </div>
+
+                    <div class="form-group">
+                        <label for="adminPassword">Password</label>
+
+                        <input
+                            type="password"
+                            id="adminPassword"
+                            placeholder="Enter your password"
+                            required
+                        >
+                    </div>
+
+                    <button
+                        type="submit"
+                        id="loginButton"
+                        class="primary-button"
+                    >
+                        Sign In
+                    </button>
+
+                    <p id="loginMessage" class="message"></p>
+
+                </form>
+
+            </div>
+
+
+            <!-- SIGNUP -->
+
+            
 
         </div>
 
     </section>
 
 
-    <!-- DASHBOARD -->
+    <!-- =====================================================
+         DASHBOARD
+    ====================================================== -->
 
-    <main id="dashboard" class="dashboard hidden">
+    <main id="dashboard" hidden>
 
-        <header class="topbar">
+        <!-- HEADER -->
 
-            <div class="topbar-brand">
-                <div class="brand-mark small">RQ</div>
+        <header class="dashboard-header">
 
-                <div>
-                    <h2>RailQuota</h2>
-                    <span>Admin Dashboard</span>
-                </div>
+            <div class="header-brand">
+                <h1>RailQuota</h1>
+                <span>Admin Dashboard</span>
             </div>
 
-            <div class="topbar-right">
-
-                <span id="adminEmail" class="admin-email"></span>
-
-                <button id="logoutButton" class="secondary-button">
-                    Logout
-                </button>
-
-            </div>
+            <button
+                type="button"
+                id="logoutButton"
+                class="logout-button"
+            >
+                Logout
+            </button>
 
         </header>
 
 
-        <div class="dashboard-content">
+        <div class="dashboard-container">
 
-            <section class="welcome-section">
+            <!-- =================================================
+                 UPLOAD SECTION
+            ================================================== -->
 
-                <div>
-                    <p class="eyebrow">CONTROL CENTRE</p>
-                    <h1>Manage Railway Data</h1>
-                    <p class="muted">
-                        Upload, review and publish division-wise quota data.
-                    </p>
-                </div>
-
-            </section>
-
-
-            <!-- UPLOAD -->
-
-            <section class="panel">
+            <section class="panel upload-panel">
 
                 <div class="panel-heading">
 
                     <div>
-                        <p class="eyebrow">01 / DATA MANAGEMENT</p>
-                        <h2>Upload New Dataset</h2>
+                        <h2>Upload Railway Dataset</h2>
+
+                        <p>
+                            Upload an Excel workbook for any supported
+                            railway division.
+                        </p>
                     </div>
 
                 </div>
@@ -122,16 +148,28 @@
 
                 <form id="uploadForm">
 
-                    <div class="form-grid">
+                    <div class="form-row">
 
                         <div class="form-group">
 
-                            <label for="zoneSelect">Zone</label>
+                            <label for="zoneSelect">
+                                Railway Zone
+                            </label>
 
                             <select id="zoneSelect" required>
-                                <option value="">Select Zone</option>
-                                <option value="NCR">NCR</option>
-                                <option value="WCR">WCR</option>
+
+                                <option value="">
+                                    Choose a zone
+                                </option>
+
+                                <option value="NCR">
+                                    North Central Railway (NCR)
+                                </option>
+
+                                <option value="WCR">
+                                    West Central Railway (WCR)
+                                </option>
+
                             </select>
 
                         </div>
@@ -139,10 +177,20 @@
 
                         <div class="form-group">
 
-                            <label for="divisionSelect">Division</label>
+                            <label for="divisionSelect">
+                                Division
+                            </label>
 
-                            <select id="divisionSelect" required disabled>
-                                <option value="">Select Division</option>
+                            <select
+                                id="divisionSelect"
+                                disabled
+                                required
+                            >
+
+                                <option value="">
+                                    Choose a division
+                                </option>
+
                             </select>
 
                         </div>
@@ -150,58 +198,57 @@
                     </div>
 
 
-                    <div class="upload-area">
+                    <!-- FILE UPLOAD -->
 
-                        <input
-                            type="file"
-                            id="fileInput"
-                            accept=".xlsx,.xls,.csv"
-                            hidden
-                        >
+                    <div
+                        id="fileDropArea"
+                        class="file-upload-area"
+                    >
 
-                        <div class="upload-icon">↑</div>
+                        <div class="upload-icon">
+                            ↑
+                        </div>
 
                         <h3>Upload Excel Workbook</h3>
 
                         <p>
-                            Drag your workbook here or browse your files.
+                            Drag and drop your file here or browse
+                            your computer.
                         </p>
 
-                        <button
-                            type="button"
-                            id="browseButton"
-                            class="secondary-button"
+                        <label
+                            for="fileInput"
+                            class="browse-button"
                         >
                             Browse Files
-                        </button>
+                        </label>
 
-                        <p id="fileName" class="file-name">
+                        <input
+                            type="file"
+                            id="fileInput"
+                            accept=".xlsx,.xls"
+                            hidden
+                        >
+
+                        <p id="selectedFileName">
                             No file selected
                         </p>
 
-                    </div>
-
-
-                    <div class="upload-actions">
-
-                        <button
-                            type="submit"
-                            id="loadWorkbookButton"
-                            class="primary-button"
-                            disabled
-                        >
-                            Load Workbook
-                        </button>
-
-                        <button
-                            type="button"
-                            id="resetUploadButton"
-                            class="secondary-button"
-                        >
-                            Reset
-                        </button>
+                        <small>
+                            Supported formats: XLSX, XLS · Maximum 20 MB
+                        </small>
 
                     </div>
+
+
+                    <button
+                        type="submit"
+                        id="uploadButton"
+                        class="primary-button"
+                        disabled
+                    >
+                        Load Workbook
+                    </button>
 
                     <p id="uploadMessage" class="message"></p>
 
@@ -210,32 +257,82 @@
             </section>
 
 
-            <!-- WORKBOOK EDITOR -->
 
-            <section id="previewPanel" class="panel hidden">
+            <!-- =================================================
+                 WORKBOOK EDITOR
+            ================================================== -->
 
-                <div class="panel-heading editor-heading">
+            <section
+                id="previewPanel"
+                class="panel preview-panel"
+                hidden
+            >
+
+                <div class="panel-heading">
 
                     <div>
-                        <p class="eyebrow">02 / WORKBOOK EDITOR</p>
-                        <h2>Edit Dataset</h2>
-                        <p id="workbookTitle" class="muted"></p>
+                        <h2>Workbook Editor</h2>
+
+                        <p>
+                            Review and edit your Excel workbook
+                            before publishing.
+                        </p>
                     </div>
 
-                    <div class="editor-actions">
+                </div>
 
-                        <button
-                            type="button"
-                            id="addSheetButton"
-                            class="secondary-button"
-                        >
-                            + Sheet
-                        </button>
+
+                <div class="workbook-header">
+
+                    <div>
+                        <h3 id="workbookName">
+                            Workbook
+                        </h3>
+
+                        <p id="workbookInfo"></p>
+                    </div>
+
+                    <button
+                        type="button"
+                        id="downloadWorkbookButton"
+                        class="secondary-button"
+                    >
+                        Download Excel
+                    </button>
+
+                </div>
+
+
+                <div
+                    id="previewSummary"
+                    class="workbook-summary"
+                ></div>
+
+
+                <!-- SHEET TABS -->
+
+                <div
+                    id="sheetTabs"
+                    class="sheet-tabs"
+                ></div>
+
+
+                <!-- TOOLBAR -->
+
+                <div class="spreadsheet-toolbar">
+
+                    <input
+                        type="text"
+                        id="gridSearch"
+                        placeholder="Search spreadsheet..."
+                    >
+
+                    <div class="spreadsheet-actions">
 
                         <button
                             type="button"
                             id="addRowButton"
-                            class="secondary-button"
+                            class="tool-button"
                         >
                             + Row
                         </button>
@@ -243,66 +340,15 @@
                         <button
                             type="button"
                             id="addColumnButton"
-                            class="secondary-button"
+                            class="tool-button"
                         >
                             + Column
                         </button>
 
-                    </div>
-
-                </div>
-
-
-                <div id="sheetTabs" class="sheet-tabs"></div>
-
-
-                <div class="formula-bar">
-
-                    <span class="formula-label">Cell</span>
-
-                    <input
-                        type="text"
-                        id="cellReference"
-                        readonly
-                        placeholder="A1"
-                    >
-
-                    <span class="formula-label">Value</span>
-
-                    <input
-                        type="text"
-                        id="formulaInput"
-                        placeholder="Select a cell to edit"
-                    >
-
-                    <button
-                        type="button"
-                        id="applyCellButton"
-                        class="secondary-button"
-                    >
-                        Apply
-                    </button>
-
-                </div>
-
-
-                <div class="table-container">
-
-                    <table id="workbookTable" class="workbook-table">
-                        <tbody></tbody>
-                    </table>
-
-                </div>
-
-
-                <div class="editor-footer">
-
-                    <div class="editor-tools">
-
                         <button
                             type="button"
                             id="deleteRowButton"
-                            class="danger-outline-button"
+                            class="tool-button danger-button"
                         >
                             Delete Row
                         </button>
@@ -310,36 +356,76 @@
                         <button
                             type="button"
                             id="deleteColumnButton"
-                            class="danger-outline-button"
+                            class="tool-button danger-button"
                         >
                             Delete Column
                         </button>
 
                         <button
                             type="button"
-                            id="deleteSheetButton"
-                            class="danger-outline-button"
+                            id="addSheetButton"
+                            class="tool-button"
                         >
-                            Delete Sheet
+                            + Worksheet
                         </button>
 
                     </div>
 
+                </div>
 
-                    <div class="editor-actions">
 
-                        <button
-                            type="button"
-                            id="cancelEditButton"
-                            class="secondary-button"
-                        >
-                            Cancel
-                        </button>
+                <!-- SPREADSHEET -->
+
+                <div
+                    id="spreadsheetContainer"
+                    class="spreadsheet-container"
+                ></div>
+
+
+                <!-- CELL EDITOR -->
+
+                <div class="cell-editor">
+
+                    <div class="cell-editor-heading">
+
+                        <span>Selected Cell</span>
+
+                        <strong id="selectedCellAddress">—</strong>
+
+                    </div>
+
+                    <input
+                        type="text"
+                        id="cellValueInput"
+                        placeholder="Select a cell to edit its value"
+                    >
+
+                </div>
+
+
+                <p id="editorStatus" class="editor-status">
+                    Workbook ready.
+                </p>
+
+
+                <!-- SAVE / PUBLISH -->
+
+                <div class="editor-footer">
+
+                    <button
+                        type="button"
+                        id="cancelPreviewButton"
+                        class="secondary-button"
+                    >
+                        Cancel Review
+                    </button>
+
+                    <div class="editor-main-actions">
 
                         <button
                             type="button"
                             id="saveDraftButton"
-                            class="primary-button"
+                            class="secondary-button"
                         >
                             Save Draft
                         </button>
@@ -347,7 +433,8 @@
                         <button
                             type="button"
                             id="publishButton"
-                            class="publish-button"
+                            class="primary-button"
+                            disabled
                         >
                             Publish Dataset
                         </button>
@@ -356,20 +443,27 @@
 
                 </div>
 
-                <p id="editorMessage" class="message"></p>
+
+                <p id="publishMessage" class="message"></p>
 
             </section>
 
 
-            <!-- CURRENT DATASETS -->
+
+            <!-- =================================================
+                 CURRENT DATASETS
+            ================================================== -->
 
             <section class="panel">
 
                 <div class="panel-heading">
 
                     <div>
-                        <p class="eyebrow">03 / LIVE DATA</p>
-                        <h2>Current Datasets</h2>
+                        <h2>Currently Published</h2>
+
+                        <p>
+                            The active dataset for each division.
+                        </p>
                     </div>
 
                     <button
@@ -382,28 +476,49 @@
 
                 </div>
 
-                <div id="currentDatasets" class="dataset-list">
-                    <p class="muted">Loading datasets...</p>
+                <div
+                    id="currentDatasets"
+                    class="dataset-list"
+                >
+
+                    <p class="loading-text">
+                        Loading datasets...
+                    </p>
+
                 </div>
 
             </section>
 
 
-            <!-- HISTORY -->
+
+            <!-- =================================================
+                 UPLOAD HISTORY
+            ================================================== -->
 
             <section class="panel">
 
                 <div class="panel-heading">
 
                     <div>
-                        <p class="eyebrow">04 / RECORDS</p>
                         <h2>Upload History</h2>
+
+                        <p>
+                            Manage drafts and view previously
+                            published or archived datasets.
+                        </p>
                     </div>
 
                 </div>
 
-                <div id="uploadHistory" class="history-list">
-                    <p class="muted">Loading history...</p>
+                <div
+                    id="uploadHistory"
+                    class="dataset-list"
+                >
+
+                    <p class="loading-text">
+                        Loading history...
+                    </p>
+
                 </div>
 
             </section>
@@ -413,10 +528,10 @@
     </main>
 
 
-    <div id="toast" class="toast"></div>
-
+    <!-- JAVASCRIPT -->
 
     <script src="admin.js"></script>
 
 </body>
+
 </html>
