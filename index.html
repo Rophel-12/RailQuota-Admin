@@ -1,322 +1,763 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#171b3e">
+\<!DOCTYPE html>
 
-    <title>RailQuota — Admin Panel</title>
+\<html lang="en"> \<head>     \<meta charset="UTF-8">     \<meta name="viewport" content="width=device-width, initial-scale=1.0">     \<meta name="theme-color" content="#171b3e">
 
-    <link rel="stylesheet" href="admin.css">
+```
+<title>RailQuota — Admin Panel</title>
 
-    <!-- Supabase -->
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link rel="stylesheet" href="admin.css">
 
-    <!-- PDF.js -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<!-- Supabase -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
-    <!-- SheetJS: Excel and CSV support -->
-    <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
-</head>
+<!-- PDF.js -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 
-<body>
+<!-- SheetJS -->
+<script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
 
-    <!-- LOGIN SCREEN -->
-    <section class="login-screen" id="loginScreen">
+<!-- Tesseract OCR -->
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 
-        <div class="login-card">
+<style>
+    [hidden] {
+        display: none !important;
+    }
 
-            <div class="admin-logo">R</div>
+    /* DOCUMENT WORKSPACE */
 
-            <h1>RailQuota</h1>
-            <p class="subtitle">Administrator Access</p>
+    .preview-panel {
+        margin-top: 30px;
+    }
 
-            <form id="loginForm">
+    .preview-summary {
+        padding: 14px;
+        margin: 18px 0;
+        border-radius: 10px;
+        background: #f1f3fb;
+        color: #34395d;
+        font-size: 14px;
+        line-height: 1.7;
+    }
 
-                <div class="input-group">
-                    <label for="adminEmail">Email Address</label>
-                    <input
-                        type="email"
-                        id="adminEmail"
-                        placeholder="Enter admin email"
-                        required
-                    >
-                </div>
+    .document-toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        padding: 12px;
+        background: #171b3e;
+        color: white;
+        border-radius: 10px 10px 0 0;
+    }
 
-                <div class="input-group">
-                    <label for="adminPassword">Password</label>
-                    <input
-                        type="password"
-                        id="adminPassword"
-                        placeholder="Enter password"
-                        required
-                    >
-                </div>
+    .document-toolbar button {
+        padding: 8px 13px;
+        border: 0;
+        border-radius: 6px;
+        cursor: pointer;
+        background: #ffffff;
+        color: #171b3e;
+        font-weight: 600;
+    }
 
-                <button type="submit" id="loginButton">
-                    Sign In
-                </button>
+    .document-toolbar button:disabled {
+        opacity: .4;
+        cursor: not-allowed;
+    }
 
-                <p id="loginMessage" class="message"></p>
+    .document-workspace {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 18px;
+        margin-top: 18px;
+        align-items: start;
+    }
 
-            </form>
+    .workspace-column {
+        min-width: 0;
+        border: 1px solid #e0e3ed;
+        border-radius: 12px;
+        overflow: hidden;
+        background: white;
+    }
 
-            <p class="secure-note">
-                Restricted access · Authorised administrators only
-            </p>
+    .workspace-heading {
+        padding: 15px;
+        background: #f4f5fa;
+        border-bottom: 1px solid #e0e3ed;
+    }
 
-        </div>
+    .workspace-heading h3 {
+        margin: 0;
+        font-size: 16px;
+        color: #171b3e;
+    }
 
-    </section>
+    .workspace-heading p {
+        margin: 5px 0 0;
+        font-size: 12px;
+        color: #74788d;
+    }
 
+    .pdf-viewer {
+        min-height: 600px;
+        max-height: 850px;
+        overflow: auto;
+        padding: 18px;
+        background: #e8eaf0;
+        text-align: center;
+    }
 
-    <!-- ADMIN DASHBOARD -->
-    <div class="dashboard" id="dashboard" hidden>
+    #pdfCanvas {
+        display: block;
+        max-width: 100%;
+        height: auto;
+        margin: 0 auto;
+        background: white;
+        box-shadow: 0 3px 15px rgba(0,0,0,.12);
+    }
 
-        <!-- HEADER -->
-        <header class="dashboard-header">
+    .pdf-empty {
+        padding: 100px 20px;
+        color: #777;
+    }
 
-            <div class="header-brand">
-                <div class="small-logo">R</div>
+    .editor-toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+        padding: 12px;
+        border-bottom: 1px solid #e5e6ed;
+    }
 
-                <div>
-                    <h2>RailQuota</h2>
-                    <span>Administration Panel</span>
-                </div>
+    .editor-toolbar input {
+        flex: 1;
+        min-width: 120px;
+        padding: 9px;
+        border: 1px solid #d9dce7;
+        border-radius: 7px;
+    }
+
+    .editor-toolbar button {
+        padding: 9px 12px;
+        border: 0;
+        border-radius: 7px;
+        cursor: pointer;
+        background: #171b3e;
+        color: white;
+    }
+
+    .editable-records {
+        padding: 12px;
+        max-height: 760px;
+        overflow-y: auto;
+    }
+
+    .editable-record {
+        display: grid;
+        grid-template-columns: 45px minmax(0, 1fr) 35px;
+        gap: 9px;
+        align-items: start;
+        padding: 10px;
+        margin-bottom: 9px;
+        border: 1px solid #e4e6ed;
+        border-radius: 9px;
+        background: #fff;
+    }
+
+    .record-number {
+        padding-top: 9px;
+        color: #8a8da0;
+        font-size: 12px;
+        text-align: center;
+    }
+
+    .record-fields {
+        min-width: 0;
+    }
+
+    .record-fields textarea {
+        width: 100%;
+        min-height: 65px;
+        resize: vertical;
+        padding: 9px;
+        border: 1px solid #dfe1e9;
+        border-radius: 7px;
+        font: inherit;
+        font-size: 13px;
+        line-height: 1.5;
+        box-sizing: border-box;
+    }
+
+    .record-meta {
+        margin-top: 5px;
+        color: #888;
+        font-size: 11px;
+    }
+
+    .delete-record {
+        width: 30px;
+        height: 30px;
+        border: 0;
+        border-radius: 6px;
+        background: #fff0f0;
+        color: #c03939;
+        cursor: pointer;
+        font-size: 17px;
+    }
+
+    .editor-empty {
+        padding: 40px 15px;
+        text-align: center;
+        color: #888;
+    }
+
+    .preview-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-top: 20px;
+    }
+
+    .preview-actions button {
+        min-width: 130px;
+    }
+
+    .draft-button {
+        background: #e9ecf8 !important;
+        color: #171b3e !important;
+    }
+
+    .file-note {
+        margin-top: 10px;
+        color: #777;
+        font-size: 12px;
+    }
+
+    @media(max-width: 900px) {
+        .document-workspace {
+            grid-template-columns: 1fr;
+        }
+
+        .pdf-viewer {
+            min-height: 350px;
+            max-height: 600px;
+        }
+
+        .editable-records {
+            max-height: 650px;
+        }
+    }
+
+    @media(max-width: 520px) {
+        .editable-record {
+            grid-template-columns: 30px minmax(0, 1fr) 30px;
+            gap: 5px;
+            padding: 7px;
+        }
+
+        .document-toolbar {
+            justify-content: center;
+        }
+    }
+</style>
+```
+
+\</head>
+
+\<body>
+
+```
+<!-- LOGIN SCREEN -->
+
+<section class="login-screen" id="loginScreen">
+
+    <div class="login-card">
+
+        <div class="admin-logo">R</div>
+
+        <h1>RailQuota</h1>
+        <p class="subtitle">Administrator Access</p>
+
+        <form id="loginForm">
+
+            <div class="input-group">
+                <label for="adminEmail">Email Address</label>
+                <input
+                    type="email"
+                    id="adminEmail"
+                    placeholder="Enter admin email"
+                    required
+                >
             </div>
 
-            <div class="header-right">
-                <span class="admin-status">
-                    ● Administrator
-                </span>
-
-                <button id="logoutButton" class="logout-button">
-                    Log Out
-                </button>
+            <div class="input-group">
+                <label for="adminPassword">Password</label>
+                <input
+                    type="password"
+                    id="adminPassword"
+                    placeholder="Enter password"
+                    required
+                >
             </div>
 
-        </header>
+            <button type="submit" id="loginButton">
+                Sign In
+            </button>
 
+            <p id="loginMessage" class="message"></p>
 
-        <!-- MAIN CONTENT -->
-        <main class="dashboard-main">
+        </form>
 
-            <section class="welcome-section">
-                <div>
-                    <p class="eyebrow">CONTROL CENTRE</p>
-                    <h1>Manage Railway Data</h1>
-                    <p>
-                        Upload, review and publish emergency quota datasets.
-                    </p>
-                </div>
-            </section>
-
-
-            <!-- UPLOAD SECTION -->
-            <section class="panel upload-panel">
-
-                <div class="panel-heading">
-                    <div>
-                        <p class="eyebrow">DATA MANAGEMENT</p>
-                        <h2>Upload New Dataset</h2>
-                        <p class="panel-description">
-                            Upload the latest PDF or spreadsheet for a division.
-                        </p>
-                    </div>
-                </div>
-
-
-                <form id="uploadForm">
-
-                    <!-- ZONE -->
-                    <div class="form-group">
-
-                        <label for="zoneSelect">Select Zone</label>
-
-                        <select id="zoneSelect" required>
-                            <option value="">Choose a zone</option>
-                            <option value="NCR">North Central Railway (NCR)</option>
-                            <option value="WCR">West Central Railway (WCR)</option>
-                        </select>
-
-                    </div>
-
-
-                    <!-- DIVISION -->
-                    <div class="form-group">
-
-                        <label for="divisionSelect">Select Division</label>
-
-                        <select id="divisionSelect" required disabled>
-                            <option value="">Select a zone first</option>
-                        </select>
-
-                    </div>
-
-
-                    <!-- FILE TYPE -->
-                    <div class="form-group">
-
-                        <label for="fileInput">Choose PDF or Excel File</label>
-
-                        <div class="file-upload-area" id="fileDropArea">
-
-                            <div class="upload-icon">↑</div>
-
-                            <h3>Upload your railway data</h3>
-
-                            <p>
-                                Drag and drop your file here or browse your device.
-                            </p>
-
-                            <span class="file-formats">
-                                PDF · XLSX · XLS · CSV
-                            </span>
-
-                            <input
-                                type="file"
-                                id="fileInput"
-                                accept=".pdf,.xlsx,.xls,.csv"
-                                required
-                            >
-
-                            <label for="fileInput" class="browse-button">
-                                Browse Files
-                            </label>
-
-                            <p id="selectedFileName" class="selected-file">
-                                No file selected
-                            </p>
-
-                        </div>
-
-                    </div>
-
-
-                    <!-- UPLOAD BUTTON -->
-                    <button
-                        type="submit"
-                        id="uploadButton"
-                        class="primary-button"
-                        disabled
-                    >
-                        Upload & Process Dataset
-                    </button>
-
-                    <p id="uploadMessage" class="message"></p>
-
-                </form>
-
-            </section>
-
-
-            <!-- PREVIEW SECTION -->
-            <section class="panel preview-panel" id="previewPanel" hidden>
-
-                <div class="panel-heading">
-                    <div>
-                        <p class="eyebrow">REVIEW</p>
-                        <h2>Dataset Preview</h2>
-                        <p class="panel-description">
-                            Review the extracted information before publishing.
-                        </p>
-                    </div>
-                </div>
-
-                <div id="previewSummary"></div>
-
-                <div class="preview-table-wrapper">
-                    <table id="previewTable">
-                        <thead></thead>
-                        <tbody></tbody>
-                    </table>
-                </div>
-
-                <div class="preview-actions">
-
-                    <button
-                        type="button"
-                        id="cancelPreviewButton"
-                        class="secondary-button"
-                    >
-                        Cancel
-                    </button>
-
-                    <button
-                        type="button"
-                        id="publishButton"
-                        class="primary-button"
-                        disabled
-                    >
-                        Publish Dataset
-                    </button>
-
-                </div>
-
-                <p id="publishMessage" class="message"></p>
-
-            </section>
-
-
-            <!-- CURRENT DATASETS -->
-            <section class="panel datasets-panel">
-
-                <div class="panel-heading">
-                    <div>
-                        <p class="eyebrow">DATABASE</p>
-                        <h2>Current Datasets</h2>
-                        <p class="panel-description">
-                            View the datasets currently published on RailQuota.
-                        </p>
-                    </div>
-
-                    <button id="refreshDatasetsButton" class="secondary-button">
-                        Refresh
-                    </button>
-                </div>
-
-                <div id="currentDatasets" class="dataset-list">
-                    <p class="loading-text">Loading datasets...</p>
-                </div>
-
-            </section>
-
-
-            <!-- UPLOAD HISTORY -->
-            <section class="panel history-panel">
-
-                <div class="panel-heading">
-                    <div>
-                        <p class="eyebrow">ARCHIVE</p>
-                        <h2>Upload History</h2>
-                        <p class="panel-description">
-                            Previously uploaded and archived dataset versions.
-                        </p>
-                    </div>
-                </div>
-
-                <div id="uploadHistory" class="dataset-list">
-                    <p class="loading-text">Loading history...</p>
-                </div>
-
-            </section>
-
-        </main>
-
-
-        <!-- FOOTER -->
-        <footer class="dashboard-footer">
-            RailQuota Administration · Secure Data Management
-        </footer>
+        <p class="secure-note">
+            Restricted access · Authorised administrators only
+        </p>
 
     </div>
 
+</section>
 
-    <!-- ADMIN JAVASCRIPT -->
-    <script 
-     src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"
-     src="admin.js">
-    </script>
 
-</body>
-</html>
+<!-- ADMIN DASHBOARD -->
+
+<div class="dashboard" id="dashboard" hidden>
+
+    <header class="dashboard-header">
+
+        <div class="header-brand">
+
+            <div class="small-logo">R</div>
+
+            <div>
+                <h2>RailQuota</h2>
+                <span>Administration Panel</span>
+            </div>
+
+        </div>
+
+        <div class="header-right">
+
+            <span class="admin-status">
+                ● Administrator
+            </span>
+
+            <button id="logoutButton" class="logout-button">
+                Log Out
+            </button>
+
+        </div>
+
+    </header>
+
+
+    <main class="dashboard-main">
+
+        <section class="welcome-section">
+
+            <div>
+                <p class="eyebrow">CONTROL CENTRE</p>
+
+                <h1>Manage Railway Data</h1>
+
+                <p>
+                    Upload, review and publish emergency quota datasets.
+                </p>
+            </div>
+
+        </section>
+
+
+        <!-- UPLOAD SECTION -->
+
+        <section class="panel upload-panel">
+
+            <div class="panel-heading">
+
+                <div>
+                    <p class="eyebrow">DATA MANAGEMENT</p>
+
+                    <h2>Upload New Dataset</h2>
+
+                    <p class="panel-description">
+                        Upload the latest PDF or spreadsheet for a division.
+                    </p>
+                </div>
+
+            </div>
+
+
+            <form id="uploadForm">
+
+                <div class="form-group">
+
+                    <label for="zoneSelect">Select Zone</label>
+
+                    <select id="zoneSelect" required>
+
+                        <option value="">Choose a zone</option>
+
+                        <option value="NCR">
+                            North Central Railway (NCR)
+                        </option>
+
+                        <option value="WCR">
+                            West Central Railway (WCR)
+                        </option>
+
+                    </select>
+
+                </div>
+
+
+                <div class="form-group">
+
+                    <label for="divisionSelect">
+                        Select Division
+                    </label>
+
+                    <select id="divisionSelect" required disabled>
+
+                        <option value="">
+                            Select a zone first
+                        </option>
+
+                    </select>
+
+                </div>
+
+
+                <div class="form-group">
+
+                    <label for="fileInput">
+                        Choose PDF or Excel File
+                    </label>
+
+                    <div class="file-upload-area" id="fileDropArea">
+
+                        <div class="upload-icon">↑</div>
+
+                        <h3>Upload your railway data</h3>
+
+                        <p>
+                            Drag and drop your file here or browse your device.
+                        </p>
+
+                        <span class="file-formats">
+                            PDF · XLSX · XLS · CSV
+                        </span>
+
+                        <input
+                            type="file"
+                            id="fileInput"
+                            accept=".pdf,.xlsx,.xls,.csv"
+                            required
+                        >
+
+                        <label
+                            for="fileInput"
+                            class="browse-button"
+                        >
+                            Browse Files
+                        </label>
+
+                        <p
+                            id="selectedFileName"
+                            class="selected-file"
+                        >
+                            No file selected
+                        </p>
+
+                    </div>
+
+                </div>
+
+
+                <button
+                    type="submit"
+                    id="uploadButton"
+                    class="primary-button"
+                    disabled
+                >
+                    Upload & Process Dataset
+                </button>
+
+                <p id="uploadMessage" class="message"></p>
+
+            </form>
+
+        </section>
+
+
+        <!-- DOCUMENT REVIEW WORKSPACE -->
+
+        <section
+            class="panel preview-panel"
+            id="previewPanel"
+            hidden
+        >
+
+            <div class="panel-heading">
+
+                <div>
+                    <p class="eyebrow">REVIEW & CORRECT</p>
+
+                    <h2>Dataset Review Workspace</h2>
+
+                    <p class="panel-description">
+                        Compare the original document with extracted information.
+                        Correct errors before saving.
+                    </p>
+                </div>
+
+            </div>
+
+
+            <div id="previewSummary"></div>
+
+
+            <!-- ORIGINAL PDF TOOLBAR -->
+
+            <div class="document-toolbar">
+
+                <div>
+                    <button
+                        type="button"
+                        id="previousPage"
+                    >
+                        ← Previous
+                    </button>
+
+                    <button
+                        type="button"
+                        id="nextPage"
+                    >
+                        Next →
+                    </button>
+                </div>
+
+                <span id="pageIndicator">
+                    Page 0 of 0
+                </span>
+
+                <div>
+                    <button
+                        type="button"
+                        id="zoomOut"
+                    >
+                        −
+                    </button>
+
+                    <button
+                        type="button"
+                        id="zoomIn"
+                    >
+                        +
+                    </button>
+                </div>
+
+            </div>
+
+
+            <div class="document-workspace">
+
+
+                <!-- ORIGINAL DOCUMENT -->
+
+                <div class="workspace-column">
+
+                    <div class="workspace-heading">
+
+                        <h3>Original Document</h3>
+
+                        <p>
+                            This is the original PDF. Your edits will not
+                            change this document.
+                        </p>
+
+                    </div>
+
+                    <div class="pdf-viewer" id="pdfViewer">
+
+                        <p class="pdf-empty">
+                            Upload a PDF to view it here.
+                        </p>
+
+                        <canvas id="pdfCanvas"></canvas>
+
+                    </div>
+
+                </div>
+
+
+                <!-- EDITABLE EXTRACTION -->
+
+                <div class="workspace-column">
+
+                    <div class="workspace-heading">
+
+                        <h3>Extracted Information</h3>
+
+                        <p>
+                            Edit OCR mistakes directly in the text fields.
+                        </p>
+
+                    </div>
+
+
+                    <div class="editor-toolbar">
+
+                        <input
+                            type="search"
+                            id="recordSearch"
+                            placeholder="Search extracted text..."
+                        >
+
+                        <button
+                            type="button"
+                            id="addRecordButton"
+                        >
+                            + Add Line
+                        </button>
+
+                    </div>
+
+
+                    <div
+                        id="editableRecords"
+                        class="editable-records"
+                    ></div>
+
+                </div>
+
+            </div>
+
+
+            <p class="file-note">
+                Important: OCR is not guaranteed to read every number
+                correctly. Verify quota values against the original document.
+            </p>
+
+
+            <div class="preview-actions">
+
+                <button
+                    type="button"
+                    id="cancelPreviewButton"
+                    class="secondary-button"
+                >
+                    Cancel
+                </button>
+
+                <button
+                    type="button"
+                    id="saveDraftButton"
+                    class="secondary-button draft-button"
+                >
+                    Save Draft
+                </button>
+
+                <button
+                    type="button"
+                    id="publishButton"
+                    class="primary-button"
+                    disabled
+                >
+                    Publish Dataset
+                </button>
+
+            </div>
+
+
+            <p id="publishMessage" class="message"></p>
+
+        </section>
+
+
+        <!-- CURRENT DATASETS -->
+
+        <section class="panel datasets-panel">
+
+            <div class="panel-heading">
+
+                <div>
+                    <p class="eyebrow">DATABASE</p>
+
+                    <h2>Current Datasets</h2>
+
+                    <p class="panel-description">
+                        View the datasets currently published on RailQuota.
+                    </p>
+                </div>
+
+                <button
+                    id="refreshDatasetsButton"
+                    class="secondary-button"
+                >
+                    Refresh
+                </button>
+
+            </div>
+
+            <div
+                id="currentDatasets"
+                class="dataset-list"
+            >
+                <p class="loading-text">
+                    Loading datasets...
+                </p>
+            </div>
+
+        </section>
+
+
+        <!-- UPLOAD HISTORY -->
+
+        <section class="panel history-panel">
+
+            <div class="panel-heading">
+
+                <div>
+                    <p class="eyebrow">ARCHIVE</p>
+
+                    <h2>Upload History</h2>
+
+                    <p class="panel-description">
+                        Previously uploaded and archived dataset versions.
+                    </p>
+                </div>
+
+            </div>
+
+            <div
+                id="uploadHistory"
+                class="dataset-list"
+            >
+                <p class="loading-text">
+                    Loading history...
+                </p>
+            </div>
+
+        </section>
+
+    </main>
+
+
+    <footer class="dashboard-footer">
+        RailQuota Administration · Secure Data Management
+    </footer>
+
+</div>
+
+
+<!-- ADMIN JAVASCRIPT -->
+
+<script src="admin.js"></script>
+```
+
+\</body>
+\</html>
