@@ -19,7 +19,13 @@ const supabaseClient = window.supabase.createClient(
 
 const STORAGE_BUCKET = "railquota-files";
 
+function setEditorStatus(message) {
+    const status = document.getElementById("editorStatus");
 
+    if (status) {
+        status.textContent = message;
+    }
+}
 /* 2. GLOBAL STATE */
 
 let currentUser = null;
