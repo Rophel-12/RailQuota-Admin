@@ -1472,24 +1472,23 @@ function extractTrainRecords(sourceWorkbook, zone, division) {
 
     const records = [];
 
+    // Bhopal uses compact coach headings and has no destination column.
+    const bhopalCoachHeaders = new Set([
+        "ia", "iac", "1a", "2a", "3a", "3e", "sl", "ec", "cc", "2s"
+    ]);
+
     sourceWorkbook.SheetNames.forEach(sheetName => {
 
         const sheet = sourceWorkbook.Sheets[sheetName];
 
         const rows = XLSX.utils.sheet_to_json(sheet, {
-
             header: 1,
-
             defval: "",
-
             raw: false,
-
             blankrows: false
-
         });
 
         let activeStation = "";
-
         let columns = null;
 
         rows.forEach((row, rowIndex) => {
@@ -1502,90 +1501,81 @@ function extractTrainRecords(sourceWorkbook, zone, division) {
             ) {
 
                 activeStation = getStationName(rowText);
-
                 columns = null;
-
                 return;
             }
 
             const headers = row.map(normalizeHeader);
 
             const trainIndex = headers.findIndex(header =>
-
                 ["tno", "trainno", "trainnumber"].includes(header)
-
             );
 
             if (trainIndex !== -1) {
 
                 const arrivalIndex = headers.findIndex(header =>
-
                     header.includes("arrival") ||
                     header.includes("arriva")
+                );
 
+                const departureIndex = headers.findIndex(header =>
+                    header.includes("departure") ||
+                    header.includes("deptime") ||
+                    header === "dept"
                 );
 
                 const destinationIndex = headers.findIndex(header =>
-
                     ["destn", "destination", "dest"].includes(header)
-
                 );
 
                 const frequencyIndex = headers.findIndex(header =>
-
-                    ["days", "frequency"].includes(header)
-
+                    ["days", "frequency", "traindays"].includes(header)
                 );
 
                 const allotmentIndex = headers.findIndex(header =>
-
                     header.includes("allotment")
-
                 );
 
                 const quotaColumns = [];
 
-                if (destinationIndex !== -1) {
+                headers.forEach((header, index) => {
 
-                    const endIndex = allotmentIndex !== -1
+                    if (!header) return;
 
-                        ? allotmentIndex
+                    // Bhopal: recognise its coach headings even without
+                    // a destination column.
+                    const isBhopalCoachColumn =
+                        division === "Bhopal" &&
+                        bhopalCoachHeaders.has(header);
 
-                        : headers.length;
+                    // Existing divisions: preserve the original
+                    // destination-to-allotment extraction behaviour.
+                    const isExistingQuotaColumn =
+                        destinationIndex !== -1 &&
+                        index > destinationIndex &&
+                        (allotmentIndex === -1 ||
+                         index < allotmentIndex);
 
-                    for (
-                        let i = destinationIndex + 1;
-                        i < endIndex;
-                        i++
-                    ) {
+                    if (isBhopalCoachColumn || isExistingQuotaColumn) {
 
-                        const header = cleanCell(row[i]);
+                        const name = cleanCell(row[index]);
 
-                        if (header) {
-
+                        if (name) {
                             quotaColumns.push({
-
-                                index: i,
-
-                                name: header
-
+                                index,
+                                name
                             });
                         }
                     }
-                }
+                });
 
                 columns = {
-
                     trainIndex,
-
                     arrivalIndex,
-
+                    departureIndex,
                     destinationIndex,
-
                     frequencyIndex,
-
                     quotaColumns
-
                 };
 
                 return;
@@ -1605,8 +1595,8 @@ function extractTrainRecords(sourceWorkbook, zone, division) {
 
                 const value = cleanCell(row[column.index]);
 
+                // Preserve all original quota values.
                 if (value !== "") {
-
                     quotas[column.name] = value;
                 }
             });
@@ -1635,7 +1625,10 @@ function extractTrainRecords(sourceWorkbook, zone, division) {
                         ? cleanCell(row[columns.arrivalIndex])
                         : "",
 
-                departure_time: "",
+                departure_time:
+                    columns.departureIndex !== -1
+                        ? cleanCell(row[columns.departureIndex])
+                        : "",
 
                 frequency:
                     columns.frequencyIndex !== -1
@@ -1649,7 +1642,9 @@ function extractTrainRecords(sourceWorkbook, zone, division) {
                 source_row: rowIndex + 1
 
             });
+
         });
+
     });
 
     return records;
