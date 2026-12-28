@@ -1007,8 +1007,11 @@ $("deleteRowButton").addEventListener("click", () => {
 
             updated[
                 XLSX.utils.encode_cell({
+
                     r: pos.r - 1,
+
                     c: pos.c
+
                 })
             ] = sheet[address];
         }
@@ -1099,8 +1102,11 @@ $("deleteColumnButton").addEventListener("click", () => {
 
             updated[
                 XLSX.utils.encode_cell({
+
                     r: pos.r,
+
                     c: pos.c - 1
+
                 })
             ] = sheet[address];
         }
@@ -1462,28 +1468,6 @@ function getStationName(title) {
 }
 
 
-function isCoachQuotaHeader(value) {
-
-    const header = normalizeHeader(value);
-
-    // Common coach/quota headings used by the different division workbooks.
-    // Includes Bhopal's IA, 2A, 3A, 3E, SL, EC, CC and 2S headings,
-    // as well as the Agra-style I-AC, 2-AC, 3-AC and 3E/SL headings.
-
-    return new Set([
-        "ia", "iac", "1a", "1ac", "firstac",
-        "2a", "2ac", "secondac",
-        "3a", "3ac", "thirdac",
-        "3e", "3ec", "3esl", "3eac",
-        "sl", "sleeper", "sleeperclass",
-        "ec", "executivechair", "executivechaircar",
-        "cc", "chaircar",
-        "2s", "secondsitting",
-        "gen", "general", "gs"
-    ]).has(header);
-}
-
-
 function extractTrainRecords(sourceWorkbook, zone, division) {
 
     const records = [];
@@ -1493,99 +1477,80 @@ function extractTrainRecords(sourceWorkbook, zone, division) {
         const sheet = sourceWorkbook.Sheets[sheetName];
 
         const rows = XLSX.utils.sheet_to_json(sheet, {
+
             header: 1,
+
             defval: "",
+
             raw: false,
+
             blankrows: false
+
         });
 
         let activeStation = "";
+
         let columns = null;
 
         rows.forEach((row, rowIndex) => {
 
             const rowText = row.map(cleanCell).join(" ");
 
-            // Existing station-section detection for workbooks such as Agra.
             if (
                 /EMERGENCY QUOTA/i.test(rowText) &&
                 /FROM/i.test(rowText)
             ) {
+
                 activeStation = getStationName(rowText);
+
                 columns = null;
+
                 return;
             }
 
             const headers = row.map(normalizeHeader);
 
-            // Recognise the common heading variants used across divisions.
             const trainIndex = headers.findIndex(header =>
+
                 ["tno", "trainno", "trainnumber"].includes(header)
+
             );
 
             if (trainIndex !== -1) {
 
                 const arrivalIndex = headers.findIndex(header =>
-                    header.includes("arrival") || header.includes("arriva")
-                );
 
-                const departureIndex = headers.findIndex(header =>
-                    [
-                        "deptime",
-                        "departuretime",
-                        "depttime",
-                        "departure",
-                        "deptimehrs"
-                    ].includes(header) ||
-                    (header.startsWith("dep") && header.includes("time"))
+                    header.includes("arrival") ||
+                    header.includes("arriva")
+
                 );
 
                 const destinationIndex = headers.findIndex(header =>
+
                     ["destn", "destination", "dest"].includes(header)
+
                 );
 
                 const frequencyIndex = headers.findIndex(header =>
-                    [
-                        "days",
-                        "day",
-                        "frequency",
-                        "traindays",
-                        "trainday",
-                        "runningdays"
-                    ].includes(header)
+
+                    ["days", "frequency"].includes(header)
+
                 );
 
                 const allotmentIndex = headers.findIndex(header =>
+
                     header.includes("allotment")
+
                 );
 
                 const quotaColumns = [];
-                const quotaIndexes = new Set();
 
-                // Recognise coach headings wherever they appear.
-                // Bhopal has no Destn column, so this must not depend on it.
-                headers.forEach((header, index) => {
-
-                    if (isCoachQuotaHeader(header)) {
-
-                        quotaColumns.push({
-
-                            index,
-
-                            name: cleanCell(row[index])
-
-                        });
-
-                        quotaIndexes.add(index);
-                    }
-                });
-
-                // Preserve support for custom coach headings in Agra-style
-                // workbooks between Destn and Allotment.
                 if (destinationIndex !== -1) {
 
                     const endIndex = allotmentIndex !== -1
+
                         ? allotmentIndex
+
                         : headers.length;
 
                     for (
@@ -1594,19 +1559,17 @@ function extractTrainRecords(sourceWorkbook, zone, division) {
                         i++
                     ) {
 
-                        const label = cleanCell(row[i]);
+                        const header = cleanCell(row[i]);
 
-                        if (label && !quotaIndexes.has(i)) {
+                        if (header) {
 
                             quotaColumns.push({
 
                                 index: i,
 
-                                name: label
+                                name: header
 
                             });
-
-                            quotaIndexes.add(i);
                         }
                     }
                 }
@@ -1616,8 +1579,6 @@ function extractTrainRecords(sourceWorkbook, zone, division) {
                     trainIndex,
 
                     arrivalIndex,
-
-                    departureIndex,
 
                     destinationIndex,
 
@@ -1630,9 +1591,6 @@ function extractTrainRecords(sourceWorkbook, zone, division) {
                 return;
             }
 
-            // Ignore title rows and notes until a valid header is found.
-            // A later header row replaces the previous one, supporting
-            // special-train sections in the same worksheet.
             if (!columns) return;
 
             const trainNumber = cleanTrainNumber(
@@ -1647,7 +1605,6 @@ function extractTrainRecords(sourceWorkbook, zone, division) {
 
                 const value = cleanCell(row[column.index]);
 
-                // Preserve 0, -, --, -. and other supplied values.
                 if (value !== "") {
 
                     quotas[column.name] = value;
@@ -1664,25 +1621,26 @@ function extractTrainRecords(sourceWorkbook, zone, division) {
 
                 origin: "",
 
-                destination: columns.destinationIndex !== -1
-                    ? cleanCell(row[columns.destinationIndex])
-                    : "",
+                destination:
+                    columns.destinationIndex !== -1
+                        ? cleanCell(row[columns.destinationIndex])
+                        : "",
 
                 station_code: "",
 
                 station_name: activeStation,
 
-                arrival_time: columns.arrivalIndex !== -1
-                    ? cleanCell(row[columns.arrivalIndex])
-                    : "",
+                arrival_time:
+                    columns.arrivalIndex !== -1
+                        ? cleanCell(row[columns.arrivalIndex])
+                        : "",
 
-                departure_time: columns.departureIndex !== -1
-                    ? cleanCell(row[columns.departureIndex])
-                    : "",
+                departure_time: "",
 
-                frequency: columns.frequencyIndex !== -1
-                    ? cleanCell(row[columns.frequencyIndex])
-                    : "",
+                frequency:
+                    columns.frequencyIndex !== -1
+                        ? cleanCell(row[columns.frequencyIndex])
+                        : "",
 
                 coach_quotas: quotas,
 
@@ -1950,7 +1908,9 @@ async function publishDataset(datasetId, division) {
             "publish_railquota_dataset",
 
             {
+
                 p_dataset_id: datasetId
+
             }
 
         );
@@ -2088,8 +2048,11 @@ async function getAllStorageFiles(folderPath) {
 
                 const itemPath = `${path}/${item.name}`;
 
-                // Storage folders have no file ID.
-                // Files have an ID.
+                /*
+                 * Storage folders have no file ID.
+                 * Files have an ID.
+                 */
+
                 if (item.id === null) {
 
                     await scanFolder(itemPath);
@@ -2126,8 +2089,11 @@ async function removeDraftStorageFiles(dataset) {
         return;
     }
 
-    // Supabase Storage accepts batches.
-    // Remove files in groups of 100.
+    /*
+     * Supabase Storage accepts batches.
+     * Remove files in groups of 100.
+     */
+
     for (let i = 0; i < paths.length; i += 100) {
 
         const batch = paths.slice(i, i + 100);
@@ -2153,7 +2119,10 @@ async function removeDraftStorageFiles(dataset) {
 
 async function deleteDraft(dataset) {
 
-    // Never allow published or archived datasets to be deleted.
+    /*
+     * Never allow published or archived datasets to be deleted.
+     */
+
     if (dataset.status !== "draft") {
 
         alert("Only draft datasets can be deleted.");
@@ -2179,7 +2148,10 @@ async function deleteDraft(dataset) {
 
     try {
 
-        // Verify the dataset still exists and is a draft.
+        /*
+         * Verify the dataset still exists and is a draft.
+         */
+
         const { data: existing, error: checkError } =
             await supabaseClient
 
@@ -2202,14 +2174,24 @@ async function deleteDraft(dataset) {
             );
         }
 
-        // Remove Storage files FIRST.
-        // If Storage cleanup fails, the database dataset
-        // will not be deleted.
+
+        /*
+         * Remove Storage files FIRST.
+         *
+         * If Storage cleanup fails, the database dataset
+         * will not be deleted.
+         */
+
         await removeDraftStorageFiles(dataset);
 
-        // Delete the draft database record.
-        // railquota_trains rows are deleted automatically
-        // through ON DELETE CASCADE.
+
+        /*
+         * Delete the draft database record.
+         *
+         * railquota_trains rows are deleted automatically
+         * through ON DELETE CASCADE.
+         */
+
         const { data, error } = await supabaseClient
 
             .from("railquota_datasets")
@@ -2231,7 +2213,11 @@ async function deleteDraft(dataset) {
             );
         }
 
-        // Clear editor reference if this draft is open.
+
+        /*
+         * Clear editor reference if this draft is open.
+         */
+
         if (savedDatasetId === dataset.id) {
 
             savedDatasetId = null;
@@ -2457,20 +2443,25 @@ function createDatasetCard(dataset) {
 
     card.className = "dataset-item";
 
-    // DATASET INFORMATION
+
+    /* DATASET INFORMATION */
+
     const info = document.createElement("div");
 
     info.className = "dataset-info";
+
 
     const title = document.createElement("h3");
 
     title.textContent =
         `${dataset.zone} · ${dataset.division}`;
 
+
     const filename = document.createElement("p");
 
     filename.textContent =
         dataset.file_name || "Unnamed dataset";
+
 
     const status = document.createElement("span");
 
@@ -2480,6 +2471,7 @@ function createDatasetCard(dataset) {
     status.className =
         `dataset-badge ${dataset.status || ""}`;
 
+
     const date = document.createElement("p");
 
     date.textContent = dataset.uploaded_at
@@ -2487,6 +2479,7 @@ function createDatasetCard(dataset) {
         ? new Date(dataset.uploaded_at).toLocaleString()
 
         : "";
+
 
     info.append(
         title,
@@ -2497,14 +2490,22 @@ function createDatasetCard(dataset) {
 
     card.appendChild(info);
 
-    // Only drafts receive Publish and Delete buttons.
+
+    /*
+     * DRAFT ACTIONS
+     *
+     * Only drafts receive Publish and Delete buttons.
+     */
+
     if (dataset.status === "draft") {
 
         const actions = document.createElement("div");
 
         actions.className = "dataset-actions";
 
-        // PUBLISH
+
+        /* PUBLISH */
+
         const publishDraftButton =
             document.createElement("button");
 
@@ -2514,6 +2515,7 @@ function createDatasetCard(dataset) {
 
         publishDraftButton.className =
             "dataset-action-btn publish-draft-btn";
+
 
         publishDraftButton.addEventListener(
             "click",
@@ -2538,7 +2540,9 @@ function createDatasetCard(dataset) {
             }
         );
 
-        // DELETE
+
+        /* DELETE */
+
         const deleteDraftButton =
             document.createElement("button");
 
@@ -2548,6 +2552,7 @@ function createDatasetCard(dataset) {
 
         deleteDraftButton.className =
             "dataset-action-btn delete-draft-btn";
+
 
         deleteDraftButton.addEventListener(
             "click",
@@ -2560,7 +2565,11 @@ function createDatasetCard(dataset) {
 
                 await deleteDraft(dataset);
 
-                // Restore button if deletion failed.
+                /*
+                 * The list is reloaded after successful deletion.
+                 * If deletion failed, restore the button.
+                 */
+
                 const { data } = await supabaseClient
 
                     .from("railquota_datasets")
@@ -2576,9 +2585,12 @@ function createDatasetCard(dataset) {
                     deleteDraftButton.disabled = false;
 
                     deleteDraftButton.textContent = "Delete";
+
+            /* For the admin page. It allows the admin to delete the draft and refresh the list. */
                 }
             }
         );
+
 
         actions.append(
             publishDraftButton,
